@@ -6,6 +6,7 @@ import { StatsCards } from "@/components/StatsCards";
 import { AnalysisResult } from "@/components/AnalysisResult";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 interface AnalysisResultData {
   pair: string;
@@ -54,34 +55,52 @@ const Index = () => {
     setIsAnalyzing(true);
     setAnalysisResult(null);
 
-    // Simulação de análise - em produção, isso chamará a API de IA
-    setTimeout(() => {
-      const mockResult: AnalysisResultData = {
-        pair: "EUR/USD",
-        direction1min: Math.random() > 0.5 ? "CALL" : "PUT",
-        direction5min: Math.random() > 0.5 ? "CALL" : "PUT",
-        confidence1min: Math.floor(Math.random() * 30) + 65,
-        confidence5min: Math.floor(Math.random() * 25) + 70,
-        analysis: "Baseado na análise do padrão de velas e nos indicadores técnicos identificados, observa-se uma formação de reversão com volume crescente. O movimento atual sugere uma correção de curto prazo após o impulso de alta anterior. Recomenda-se aguardar a confirmação do padrão antes de entrar na operação.",
-        economicEvents: [
-          "14:30 - USD - Pedidos de Bens Duráveis (Alto impacto)",
-          "15:00 - EUR - Discurso do BCE (Médio impacto)",
-        ],
-        technicalIndicators: {
-          trend: "Baixa de curto prazo",
-          support: "1.0850",
-          resistance: "1.0920",
-        },
+    try {
+      const { data, error } = await supabase.functions.invoke('analyze-chart', {
+        body: { imageBase64: selectedImage }
+      });
+
+      if (error) {
+        console.error('Erro na análise:', error);
+        throw new Error(error.message || 'Erro ao analisar gráfico');
+      }
+
+      if (data.error) {
+        throw new Error(data.error);
+      }
+
+      // Ensure the data has the expected structure
+      const result: AnalysisResultData = {
+        pair: data.pair || "N/D",
+        direction1min: data.direction1min || "CALL",
+        direction5min: data.direction5min || "CALL",
+        confidence1min: data.confidence1min || 50,
+        confidence5min: data.confidence5min || 50,
+        analysis: data.analysis || "Análise não disponível",
+        economicEvents: data.economicEvents || [],
+        technicalIndicators: data.technicalIndicators || {
+          trend: "N/D",
+          support: "N/D",
+          resistance: "N/D"
+        }
       };
 
-      setAnalysisResult(mockResult);
-      setIsAnalyzing(false);
+      setAnalysisResult(result);
 
       toast({
         title: "Análise concluída!",
-        description: `Sugestão para ${mockResult.pair}: ${mockResult.direction1min} (1min) / ${mockResult.direction5min} (5min)`,
+        description: `Sugestão para ${result.pair}: ${result.direction1min} (1min) / ${result.direction5min} (5min)`,
       });
-    }, 3000);
+    } catch (error) {
+      console.error('Erro:', error);
+      toast({
+        title: "Erro na análise",
+        description: error instanceof Error ? error.message : "Não foi possível analisar o gráfico. Tente novamente.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   return (
@@ -134,7 +153,7 @@ const Index = () => {
               <div className="flex-1">
                 <h3 className="font-semibold text-foreground">Análise com IA</h3>
                 <p className="text-sm text-muted-foreground">
-                  Nossa IA analisa gráficos e calendário econômico em tempo real
+                  Nossa IA analisa gráficos e identifica padrões em tempo real
                 </p>
               </div>
             </div>
