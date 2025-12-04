@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Scan, Zap } from "lucide-react";
+import { RotateCcw, Scan, Zap } from "lucide-react";
 import { Header } from "@/components/Header";
 import { ImageUpload } from "@/components/ImageUpload";
 import { StatsCards } from "@/components/StatsCards";
@@ -40,6 +40,12 @@ const Index = () => {
     setSelectedImage(null);
     setSelectedFile(null);
     setAnalysisResult(null);
+  };
+
+  const handleClearAnalysis = () => {
+    setAnalysisResult(null);
+    setSelectedImage(null);
+    setSelectedFile(null);
   };
 
   const handleAnalyze = async () => {
@@ -107,45 +113,87 @@ const Index = () => {
     <div className="min-h-screen bg-background grid-background">
       <Header />
       
-      <main className="container mx-auto px-4 pt-24 pb-8 max-w-lg">
-        <div className="space-y-4">
-          {/* Upload Section */}
-          <ImageUpload 
-            onImageSelect={handleImageSelect}
-            selectedImage={selectedImage}
-            onClear={handleClearImage}
-          />
+      <main className="container mx-auto px-4 pt-24 pb-8 max-w-7xl">
+        {analysisResult || isAnalyzing ? (
+          /* Layout em duas colunas quando há análise */
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Coluna Esquerda: Upload e Botão */}
+            <div className="space-y-4">
+              <ImageUpload 
+                onImageSelect={handleImageSelect}
+                selectedImage={selectedImage}
+                onClear={handleClearImage}
+              />
 
-          {/* Analyze Button */}
-          <Button 
-            onClick={handleAnalyze}
-            disabled={!selectedImage || isAnalyzing}
-            variant={selectedImage ? "glow" : "secondary"}
-            size="xl"
-            className="w-full"
-          >
-            <Scan className="w-5 h-5" />
-            {isAnalyzing ? "Analisando..." : "Analisar Agora"}
-          </Button>
+              {/* Analyze Button */}
+              <Button 
+                onClick={handleAnalyze}
+                disabled={!selectedImage || isAnalyzing}
+                variant={selectedImage ? "glow" : "secondary"}
+                size="xl"
+                className="w-full"
+              >
+                <Scan className="w-5 h-5" />
+                {isAnalyzing ? "Analisando..." : "Analisar Agora"}
+              </Button>
 
-          {!selectedImage && (
-            <p className="text-center text-sm text-muted-foreground">
-              Selecione uma imagem primeiro
-            </p>
-          )}
+              {/* Botão para Limpar Análise */}
+              {analysisResult && (
+                <Button
+                  onClick={handleClearAnalysis}
+                  variant="outline"
+                  size="lg"
+                  className="w-full"
+                >
+                  <RotateCcw className="w-5 h-5" />
+                  Limpar Análise e Fazer Nova Análise
+                </Button>
+              )}
+            </div>
 
-          {/* Analysis Result */}
-          <AnalysisResult result={analysisResult} isLoading={isAnalyzing} />
+            {/* Coluna Direita: Resultados da Análise */}
+            <div className="space-y-4">
+              <AnalysisResult 
+                result={analysisResult} 
+                isLoading={isAnalyzing} 
+                onClear={handleClearAnalysis}
+              />
+            </div>
+          </div>
+        ) : (
+          /* Layout vertical quando não há análise */
+          <div className="max-w-lg mx-auto space-y-4">
+            {/* Upload Section */}
+            <ImageUpload 
+              onImageSelect={handleImageSelect}
+              selectedImage={selectedImage}
+              onClear={handleClearImage}
+            />
 
-          {/* Stats */}
-          {!analysisResult && !isAnalyzing && (
+            {/* Analyze Button */}
+            <Button 
+              onClick={handleAnalyze}
+              disabled={!selectedImage || isAnalyzing}
+              variant={selectedImage ? "glow" : "secondary"}
+              size="xl"
+              className="w-full"
+            >
+              <Scan className="w-5 h-5" />
+              {isAnalyzing ? "Analisando..." : "Analisar Agora"}
+            </Button>
+
+            {!selectedImage && (
+              <p className="text-center text-sm text-muted-foreground">
+                Selecione uma imagem primeiro
+              </p>
+            )}
+
+            {/* Stats */}
             <div className="pt-4 animate-fade-in">
               <StatsCards />
             </div>
-          )}
 
-          {/* CTA Card */}
-          {!analysisResult && !isAnalyzing && (
+            {/* CTA Card */}
             <div className="gradient-border rounded-xl p-4 flex items-center gap-4 animate-slide-up">
               <div className="w-12 h-12 rounded-full bg-warning/20 flex items-center justify-center flex-shrink-0">
                 <Zap className="w-6 h-6 text-warning" />
@@ -157,8 +205,8 @@ const Index = () => {
                 </p>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </main>
     </div>
   );

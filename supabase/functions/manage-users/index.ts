@@ -1,0 +1,180 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+serve(async (req) => {
+  // Handle CORS preflight requests
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  try {
+    // Create a Supabase client with the Auth context of the logged in user
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      {
+        global: {
+          headers: { Authorization: req.headers.get("Authorization")! },
+        },
+      }
+    );
+
+    // Get the user from the JWT token
+    const {
+      data: { user },
+      error: userError,
+    } = await supabaseClient.auth.getUser();
+
+    if (userError || !user) {
+      throw new Error("Unauthorized");
+    }
+
+    // Verify user is admin
+    const { data: profile } = await supabaseClient
+      .from("user_profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile || profile.role !== "admin") {
+      throw new Error("Forbidden: Admin access required");
+    }
+
+    // Create admin client with service role for user management
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      }
+    );
+
+    const { method, url } = req;
+    const urlPath = new URL(url).pathname;
+    const action = urlPath.split("/").pop();
+
+    if (method === "POST" && action === "create") {
+      const { email, password, full_name, role } = await req.json();
+
+      if (!email || !password) {
+        throw new Error("Email and password are required");
+      }
+
+      // Create user in auth
+      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          full_name,
+          role: role || "user",
+        },
+      });
+
+      if (authError) throw authError;
+
+      // Update profile (created by trigger, but we update it to set role and created_by)
+      const { error: profileError } = await supabaseAdmin
+        .from("user_profiles")
+        .update({
+          full_name,
+          role: role || "user",
+          created_by: user.id,
+        })
+        .eq("id", authData.user.id);
+
+      if (profileError) throw profileError;
+
+      return new Response(
+        JSON.stringify({ success: true, user: authData.user }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        }
+      );
+    }
+
+    if (method === "PUT" && action === "update") {
+      const { userId, email, full_name, role, password } = await req.json();
+
+      if (!userId) {
+        throw new Error("User ID is required");
+      }
+
+      // Update profile
+      const updateData: any = {};
+      if (full_name !== undefined) updateData.full_name = full_name;
+      if (role !== undefined) updateData.role = role;
+      if (email !== undefined) updateData.email = email;
+
+      const { error: profileError } = await supabaseAdmin
+        .from("user_profiles")
+        .update(updateData)
+        .eq("id", userId);
+
+      if (profileError) throw profileError;
+
+      // Update password if provided
+      if (password) {
+        const { error: passwordError } = await supabaseAdmin.auth.admin.updateUserById(
+          userId,
+          { password }
+        );
+        if (passwordError) throw passwordError;
+      }
+
+      return new Response(
+        JSON.stringify({ success: true }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        }
+      );
+    }
+
+    if (method === "DELETE" && action === "delete") {
+      const urlParams = new URL(url).searchParams;
+      const userId = urlParams.get("userId");
+
+      if (!userId) {
+        throw new Error("User ID is required");
+      }
+
+      // Prevent self-deletion
+      if (userId === user.id) {
+        throw new Error("Cannot delete your own account");
+      }
+
+      const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
+
+      if (error) throw error;
+
+      return new Response(
+        JSON.stringify({ success: true }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        }
+      );
+    }
+
+    throw new Error("Invalid method or action");
+  } catch (error) {
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: error.message === "Unauthorized" ? 401 : error.message === "Forbidden: Admin access required" ? 403 : 400,
+      }
+    );
+  }
+});

@@ -1,5 +1,6 @@
-import { TrendingUp, TrendingDown, Clock, AlertTriangle, CheckCircle2, BarChart2, Target, Timer } from "lucide-react";
+import { TrendingUp, TrendingDown, Clock, AlertTriangle, CheckCircle2, BarChart2, Target, Timer, X, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 interface AnalysisResultProps {
   result: {
@@ -27,9 +28,10 @@ interface AnalysisResultProps {
     };
   } | null;
   isLoading: boolean;
+  onClear?: () => void;
 }
 
-export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
+export function AnalysisResult({ result, isLoading, onClear }: AnalysisResultProps) {
   if (isLoading) {
     return (
       <div className="gradient-border rounded-xl p-6 animate-fade-in">
@@ -60,14 +62,27 @@ export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
               <h2 className="text-2xl font-bold text-foreground">{result.pair}</h2>
             </div>
           </div>
-          <div className="text-right">
-            {result.currentTime && (
-              <div className="flex items-center gap-1 text-muted-foreground">
-                <Clock className="w-4 h-4" />
-                <span className="text-sm">{result.currentTime}</span>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              {result.currentTime && (
+                <div className="flex items-center gap-1 text-muted-foreground">
+                  <Clock className="w-4 h-4" />
+                  <span className="text-sm">{result.currentTime}</span>
+                </div>
+              )}
+              <CheckCircle2 className="w-8 h-8 text-primary mt-1" />
+            </div>
+            {onClear && (
+              <Button
+                onClick={onClear}
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-foreground hover:bg-destructive/10"
+                title="Limpar análise"
+              >
+                <X className="w-5 h-5" />
+              </Button>
             )}
-            <CheckCircle2 className="w-8 h-8 text-primary mt-1" />
           </div>
         </div>
       </div>

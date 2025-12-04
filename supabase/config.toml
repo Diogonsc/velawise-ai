@@ -2,3 +2,6 @@ project_id = "xtmqtromvfzzgefzujxo"
 
 [functions.analyze-chart]
 verify_jwt = false
+
+[functions.manage-users]
+verify_jwt = true
