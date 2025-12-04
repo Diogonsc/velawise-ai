@@ -41,23 +41,40 @@ Ao analisar uma imagem de gráfico, você deve:
 4. Identificar níveis de suporte e resistência visíveis
 5. Analisar volume se disponível
 6. Considerar o timeframe mostrado
+7. IDENTIFICAR O HORÁRIO ATUAL mostrado no gráfico (canto inferior ou superior) para sugerir o minuto exato da operação
 
-Com base na análise, forneça uma sugestão para:
+ANÁLISES AVANÇADAS DE FIBONACCI (OBRIGATÓRIAS):
+- Fibonacci Channel: Identifique os canais de Fibonacci traçando linhas paralelas baseadas nos níveis 0%, 38.2%, 50%, 61.8%, 100%. Analise se o preço está dentro do canal e qual direção provável.
+- Fibonacci Zone: Identifique as zonas de retração (23.6%, 38.2%, 50%, 61.8%, 78.6%) e determine em qual zona o preço está operando. Zonas de 50-61.8% são ideais para reversões.
+- Trend Based Fibonacci Extension: Aplique extensões de Fibonacci (100%, 127.2%, 161.8%, 200%, 261.8%) para projetar alvos de preço e identificar pontos de entrada/saída.
+
+Com base na análise completa (padrões de velas + Fibonacci), forneça:
 - Operação de 1 minuto: CALL (compra/alta) ou PUT (venda/baixa)
 - Operação de 5 minutos: CALL ou PUT
+- MINUTO EXATO para entrada: baseado no horário do gráfico, sugira em qual minuto (ex: XX:XX) fazer a operação
 
 IMPORTANTE: Responda APENAS em formato JSON válido, sem markdown, sem explicações fora do JSON. O formato deve ser exatamente:
 {
   "pair": "PAR/IDENTIFICADO",
+  "currentTime": "HH:MM (horário identificado no gráfico)",
   "direction1min": "CALL" ou "PUT",
   "direction5min": "CALL" ou "PUT",
+  "entryTime1min": "HH:MM (minuto sugerido para operação de 1min)",
+  "entryTime5min": "HH:MM (minuto sugerido para operação de 5min)",
   "confidence1min": número de 0 a 100,
   "confidence5min": número de 0 a 100,
-  "analysis": "Sua análise detalhada aqui",
+  "analysis": "Sua análise detalhada incluindo Fibonacci aqui",
+  "fibonacciAnalysis": {
+    "channel": "Descrição do canal de Fibonacci identificado",
+    "zone": "Zona de Fibonacci atual (ex: entre 50% e 61.8%)",
+    "extension": "Projeção de extensão de Fibonacci",
+    "keyLevels": ["nível 1", "nível 2", "nível 3"]
+  },
   "technicalIndicators": {
     "trend": "Descrição da tendência",
     "support": "Nível de suporte identificado",
-    "resistance": "Nível de resistência identificado"
+    "resistance": "Nível de resistência identificado",
+    "candlePattern": "Padrão de vela identificado"
   },
   "economicEvents": ["Lista de possíveis eventos que podem impactar"]
 }`;

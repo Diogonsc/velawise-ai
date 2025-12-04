@@ -1,19 +1,29 @@
-import { TrendingUp, TrendingDown, Clock, AlertTriangle, CheckCircle2, BarChart2 } from "lucide-react";
+import { TrendingUp, TrendingDown, Clock, AlertTriangle, CheckCircle2, BarChart2, Target, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface AnalysisResultProps {
   result: {
     pair: string;
+    currentTime?: string;
     direction1min: "CALL" | "PUT";
     direction5min: "CALL" | "PUT";
+    entryTime1min?: string;
+    entryTime5min?: string;
     confidence1min: number;
     confidence5min: number;
     analysis: string;
     economicEvents: string[];
+    fibonacciAnalysis?: {
+      channel: string;
+      zone: string;
+      extension: string;
+      keyLevels: string[];
+    };
     technicalIndicators: {
       trend: string;
       support: string;
       resistance: string;
+      candlePattern?: string;
     };
   } | null;
   isLoading: boolean;
@@ -27,7 +37,7 @@ export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
           <div className="w-16 h-16 rounded-full border-4 border-primary/30 border-t-primary animate-spin mb-4" />
           <h3 className="text-lg font-semibold text-foreground mb-2">Analisando Gráfico...</h3>
           <p className="text-sm text-muted-foreground text-center">
-            A IA está processando sua imagem e consultando o calendário econômico
+            A IA está aplicando Fibonacci e analisando padrões de velas
           </p>
         </div>
       </div>
@@ -38,7 +48,7 @@ export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header com Par */}
+      {/* Header com Par e Horário */}
       <div className="gradient-border rounded-xl p-4 glow-primary-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -50,7 +60,15 @@ export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
               <h2 className="text-2xl font-bold text-foreground">{result.pair}</h2>
             </div>
           </div>
-          <CheckCircle2 className="w-8 h-8 text-primary" />
+          <div className="text-right">
+            {result.currentTime && (
+              <div className="flex items-center gap-1 text-muted-foreground">
+                <Clock className="w-4 h-4" />
+                <span className="text-sm">{result.currentTime}</span>
+              </div>
+            )}
+            <CheckCircle2 className="w-8 h-8 text-primary mt-1" />
+          </div>
         </div>
       </div>
 
@@ -80,6 +98,13 @@ export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
               {result.direction1min}
             </span>
           </div>
+          {result.entryTime1min && (
+            <div className="mt-2 flex items-center gap-1 text-xs">
+              <Timer className="w-3 h-3 text-primary" />
+              <span className="text-muted-foreground">Entrada:</span>
+              <span className="text-primary font-semibold">{result.entryTime1min}</span>
+            </div>
+          )}
           <div className="mt-2">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-muted-foreground">Confiança</span>
@@ -123,6 +148,13 @@ export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
               {result.direction5min}
             </span>
           </div>
+          {result.entryTime5min && (
+            <div className="mt-2 flex items-center gap-1 text-xs">
+              <Timer className="w-3 h-3 text-primary" />
+              <span className="text-muted-foreground">Entrada:</span>
+              <span className="text-primary font-semibold">{result.entryTime5min}</span>
+            </div>
+          )}
           <div className="mt-2">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-muted-foreground">Confiança</span>
@@ -143,6 +175,45 @@ export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
         </div>
       </div>
 
+      {/* Análise de Fibonacci */}
+      {result.fibonacciAnalysis && (
+        <div className="gradient-border rounded-xl p-4">
+          <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+            <Target className="w-5 h-5 text-primary" />
+            Análise de Fibonacci
+          </h3>
+          <div className="space-y-3 text-sm">
+            <div>
+              <span className="text-muted-foreground block mb-1">Canal de Fibonacci:</span>
+              <span className="text-foreground">{result.fibonacciAnalysis.channel}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground block mb-1">Zona Atual:</span>
+              <span className="text-primary font-medium">{result.fibonacciAnalysis.zone}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground block mb-1">Extensão de Fibonacci:</span>
+              <span className="text-foreground">{result.fibonacciAnalysis.extension}</span>
+            </div>
+            {result.fibonacciAnalysis.keyLevels.length > 0 && (
+              <div>
+                <span className="text-muted-foreground block mb-2">Níveis Chave:</span>
+                <div className="flex flex-wrap gap-2">
+                  {result.fibonacciAnalysis.keyLevels.map((level, index) => (
+                    <span 
+                      key={index}
+                      className="px-2 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium"
+                    >
+                      {level}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Análise Técnica */}
       <div className="gradient-border rounded-xl p-4">
         <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
@@ -162,12 +233,18 @@ export function AnalysisResult({ result, isLoading }: AnalysisResultProps) {
             <span className="text-muted-foreground">Resistência:</span>
             <span className="text-foreground font-medium">{result.technicalIndicators.resistance}</span>
           </div>
+          {result.technicalIndicators.candlePattern && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Padrão de Vela:</span>
+              <span className="text-primary font-medium">{result.technicalIndicators.candlePattern}</span>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Análise da IA */}
       <div className="gradient-border rounded-xl p-4">
-        <h3 className="font-semibold text-foreground mb-3">Análise da IA</h3>
+        <h3 className="font-semibold text-foreground mb-3">Análise Completa da IA</h3>
         <p className="text-sm text-muted-foreground leading-relaxed">
           {result.analysis}
         </p>
