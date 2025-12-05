@@ -14,35 +14,7 @@ export type Database = {
   }
   public: {
     Tables: {
-      user_profiles: {
-        Row: {
-          id: string
-          email: string
-          full_name: string | null
-          role: "admin" | "user"
-          created_at: string
-          updated_at: string
-          created_by: string | null
-        }
-        Insert: {
-          id: string
-          email: string
-          full_name?: string | null
-          role?: "admin" | "user"
-          created_at?: string
-          updated_at?: string
-          created_by?: string | null
-        }
-        Update: {
-          id?: string
-          email?: string
-          full_name?: string | null
-          role?: "admin" | "user"
-          created_at?: string
-          updated_at?: string
-          created_by?: string | null
-        }
-      }
+      [_ in never]: never
     }
     Views: {
       [_ in never]: never
@@ -51,7 +23,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      user_role: "admin" | "user"
+      [_ in never]: never
     }
     CompositeTypes: {
       [_ in never]: never
