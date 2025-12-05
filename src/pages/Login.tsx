@@ -25,6 +25,14 @@ const Login = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+  });
+
   // Redireciona usuários já autenticados para a aplicação
   if (loading) {
     return (
@@ -40,14 +48,6 @@ const Login = () => {
   if (user) {
     return <Navigate to="/" replace />;
   }
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-  });
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);

@@ -71,36 +71,49 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        // Defer Supabase calls with setTimeout
-        setTimeout(() => {
-          fetchUserData(session.user.id);
-        }, 0);
-      } else {
-        setProfile(null);
-        setRole(null);
-      }
-      setLoading(false);
-    });
+    let mounted = true;
+    let initialLoad = true;
 
-    // THEN check for existing session
+    // Check for existing session first
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
+      
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
         fetchUserData(session.user.id);
       }
       setLoading(false);
+      initialLoad = false;
     });
 
-    return () => subscription.unsubscribe();
+    // Set up auth state listener
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      
+      setSession(session);
+      setUser(session?.user ?? null);
+      
+      if (session?.user) {
+        fetchUserData(session.user.id);
+      } else {
+        setProfile(null);
+        setRole(null);
+      }
+      
+      // Set loading to false only after initial load is complete
+      if (initialLoad) {
+        setLoading(false);
+        initialLoad = false;
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {
