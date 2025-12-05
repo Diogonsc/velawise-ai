@@ -42,10 +42,16 @@ import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
-import type { Database } from "@/integrations/supabase/types";
+import { Plus, Pencil, Trash2, Loader2, ArrowLeft } from "lucide-react";
+import { Link } from "react-router-dom";
 
-type UserProfile = Database["public"]["Tables"]["user_profiles"]["Row"];
+interface UserWithRole {
+  id: string;
+  email: string;
+  full_name: string | null;
+  created_at: string;
+  role: "admin" | "user";
+}
 
 const userSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -59,11 +65,11 @@ type UserFormData = z.infer<typeof userSchema>;
 const AdminDashboard = () => {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
-  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [users, setUsers] = useState<UserWithRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
+  const [selectedUser, setSelectedUser] = useState<UserWithRole | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
@@ -90,17 +96,19 @@ const AdminDashboard = () => {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from("user_profiles")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const { data, error } = await supabase.functions.invoke("manage-users/list", {
+        method: "GET",
+      });
 
       if (error) throw error;
-      setUsers(data || []);
-    } catch (error: any) {
+      if (data?.error) throw new Error(data.error);
+      
+      setUsers(data?.users || []);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Erro desconhecido";
       toast({
         title: "Erro ao carregar usuários",
-        description: error.message,
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
@@ -119,7 +127,7 @@ const AdminDashboard = () => {
     setIsDialogOpen(true);
   };
 
-  const openEditDialog = (user: UserProfile) => {
+  const openEditDialog = (user: UserWithRole) => {
     setSelectedUser(user);
     reset({
       email: user.email,
@@ -134,7 +142,6 @@ const AdminDashboard = () => {
     setIsSubmitting(true);
     try {
       if (isEditing && selectedUser) {
-        // Editar usuário existente via Edge Function
         const { data: result, error } = await supabase.functions.invoke("manage-users/update", {
           body: {
             userId: selectedUser.id,
@@ -153,7 +160,6 @@ const AdminDashboard = () => {
           description: "O usuário foi atualizado com sucesso.",
         });
       } else {
-        // Criar novo usuário via Edge Function
         const { data: result, error } = await supabase.functions.invoke("manage-users/create", {
           body: {
             email: data.email,
@@ -175,10 +181,11 @@ const AdminDashboard = () => {
       setIsDialogOpen(false);
       reset();
       fetchUsers();
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Ocorreu um erro inesperado";
       toast({
         title: isEditing ? "Erro ao atualizar usuário" : "Erro ao criar usuário",
-        description: error.message || "Ocorreu um erro inesperado",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
@@ -208,16 +215,17 @@ const AdminDashboard = () => {
       setIsDeleteDialogOpen(false);
       setSelectedUser(null);
       fetchUsers();
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Ocorreu um erro inesperado";
       toast({
         title: "Erro ao excluir usuário",
-        description: error.message || "Ocorreu um erro inesperado",
+        description: errorMessage,
         variant: "destructive",
       });
     }
   };
 
-  const openDeleteDialog = (user: UserProfile) => {
+  const openDeleteDialog = (user: UserWithRole) => {
     setSelectedUser(user);
     setIsDeleteDialogOpen(true);
   };
@@ -225,16 +233,23 @@ const AdminDashboard = () => {
   return (
     <div className="min-h-screen bg-background p-4">
       <div className="container mx-auto max-w-7xl">
-        <Card>
+        <div className="mb-6">
+          <Link to="/" className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Voltar para o início
+          </Link>
+        </div>
+
+        <Card className="border-border/50">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>Gerenciamento de Usuários</CardTitle>
+                <CardTitle className="text-foreground">Gerenciamento de Usuários</CardTitle>
                 <CardDescription>
                   Crie, edite e exclua usuários do sistema
                 </CardDescription>
               </div>
-              <Button onClick={openCreateDialog}>
+              <Button onClick={openCreateDialog} variant="glow">
                 <Plus className="mr-2 h-4 w-4" />
                 Criar Usuário
               </Button>
@@ -243,7 +258,7 @@ const AdminDashboard = () => {
           <CardContent>
             {loading ? (
               <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
               </div>
             ) : (
               <Table>
@@ -274,8 +289,8 @@ const AdminDashboard = () => {
                           <span
                             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                               user.role === "admin"
-                                ? "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300"
-                                : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300"
+                                ? "bg-primary/20 text-primary"
+                                : "bg-secondary text-secondary-foreground"
                             }`}
                           >
                             {user.role === "admin" ? "Admin" : "Usuário"}
@@ -297,6 +312,7 @@ const AdminDashboard = () => {
                               variant="ghost"
                               size="icon"
                               onClick={() => openDeleteDialog(user)}
+                              disabled={user.id === currentUser?.id}
                               className="text-destructive hover:text-destructive"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -394,7 +410,7 @@ const AdminDashboard = () => {
                 >
                   Cancelar
                 </Button>
-                <Button type="submit" disabled={isSubmitting}>
+                <Button type="submit" disabled={isSubmitting} variant="glow">
                   {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {isEditing ? "Salvar" : "Criar"}
                 </Button>

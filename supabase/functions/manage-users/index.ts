@@ -35,14 +35,14 @@ serve(async (req) => {
       throw new Error("Unauthorized");
     }
 
-    // Verify user is admin
-    const { data: profile } = await supabaseClient
-      .from("user_profiles")
+    // Verify user is admin using the user_roles table
+    const { data: userRole } = await supabaseClient
+      .from("user_roles")
       .select("role")
-      .eq("id", user.id)
+      .eq("user_id", user.id)
       .single();
 
-    if (!profile || profile.role !== "admin") {
+    if (!userRole || userRole.role !== "admin") {
       throw new Error("Forbidden: Admin access required");
     }
 
@@ -82,17 +82,18 @@ serve(async (req) => {
 
       if (authError) throw authError;
 
-      // Update profile (created by trigger, but we update it to set role and created_by)
+      // Update profile to set created_by
       const { error: profileError } = await supabaseAdmin
         .from("user_profiles")
         .update({
           full_name,
-          role: role || "user",
           created_by: user.id,
         })
         .eq("id", authData.user.id);
 
-      if (profileError) throw profileError;
+      if (profileError) {
+        console.error("Profile update error:", profileError);
+      }
 
       return new Response(
         JSON.stringify({ success: true, user: authData.user }),
@@ -111,17 +112,28 @@ serve(async (req) => {
       }
 
       // Update profile
-      const updateData: any = {};
+      const updateData: Record<string, unknown> = {};
       if (full_name !== undefined) updateData.full_name = full_name;
-      if (role !== undefined) updateData.role = role;
       if (email !== undefined) updateData.email = email;
 
-      const { error: profileError } = await supabaseAdmin
-        .from("user_profiles")
-        .update(updateData)
-        .eq("id", userId);
+      if (Object.keys(updateData).length > 0) {
+        const { error: profileError } = await supabaseAdmin
+          .from("user_profiles")
+          .update(updateData)
+          .eq("id", userId);
 
-      if (profileError) throw profileError;
+        if (profileError) throw profileError;
+      }
+
+      // Update role if provided
+      if (role !== undefined) {
+        const { error: roleError } = await supabaseAdmin
+          .from("user_roles")
+          .update({ role })
+          .eq("user_id", userId);
+
+        if (roleError) throw roleError;
+      }
 
       // Update password if provided
       if (password) {
@@ -167,13 +179,47 @@ serve(async (req) => {
       );
     }
 
+    if (method === "GET" && action === "list") {
+      // Get all users with their profiles and roles
+      const { data: profiles, error: profilesError } = await supabaseAdmin
+        .from("user_profiles")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (profilesError) throw profilesError;
+
+      const { data: roles, error: rolesError } = await supabaseAdmin
+        .from("user_roles")
+        .select("*");
+
+      if (rolesError) throw rolesError;
+
+      // Combine profiles with roles
+      const users = profiles?.map((profile) => {
+        const userRole = roles?.find((r) => r.user_id === profile.id);
+        return {
+          ...profile,
+          role: userRole?.role || "user",
+        };
+      });
+
+      return new Response(
+        JSON.stringify({ success: true, users }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        }
+      );
+    }
+
     throw new Error("Invalid method or action");
-  } catch (error) {
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: errorMessage }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: error.message === "Unauthorized" ? 401 : error.message === "Forbidden: Admin access required" ? 403 : 400,
+        status: errorMessage === "Unauthorized" ? 401 : errorMessage === "Forbidden: Admin access required" ? 403 : 400,
       }
     );
   }
