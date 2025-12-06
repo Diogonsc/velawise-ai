@@ -90,8 +90,12 @@ const Login = () => {
         <Card className="w-full max-w-md border-border/50 bg-card/80 backdrop-blur-sm">
           <CardHeader className="space-y-1 text-center">
             <div className="flex justify-center mb-4">
-              <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
-                <TrendingUp className="w-7 h-7 text-primary" />
+              <div className="w-24 h-24 rounded-xl bg-primary/20 flex items-center justify-center">
+                <img 
+                  src="/logo.png" 
+                  alt="Logo" 
+                  className="w-full h-full object-contain rounded-lg"
+                />
               </div>
             </div>
             <CardTitle className="text-2xl font-bold">

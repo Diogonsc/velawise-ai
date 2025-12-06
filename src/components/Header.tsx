@@ -1,4 +1,4 @@
-import { TrendingUp, User, LogIn, LogOut, Settings } from "lucide-react";
+import { User, LogIn, LogOut, Settings } from "lucide-react";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -46,8 +46,12 @@ export function Header() {
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
-            <TrendingUp className="w-5 h-5 text-primary" />
+          <div className="w-12 h-12 rounded-lg bg-primary/20 flex items-center justify-center">
+            <img 
+              src="/logo.png" 
+              alt="Logo" 
+              className="w-full h-full object-contain rounded-lg"
+            />
           </div>
           <span className="text-xl font-bold">
             <span className="text-primary">Trade</span>

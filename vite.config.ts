@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       registerType: "prompt",
       includeAssets: ["favicon.ico", "robots.txt", "placeholder.svg"],
+      injectRegister: "auto",
       manifest: {
         name: "TradeVision AI",
         short_name: "TradeVision",
