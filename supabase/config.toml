@@ -1,7 +1,22 @@
+# ============================================
+# CONFIGURAÇÃO DO PROJETO SUPABASE
+# Projeto: Análise de Gráficos para Opções Binárias
+# ============================================
+
 project_id = "xtmqtromvfzzgefzujxo"
 
+# ============================================
+# EDGE FUNCTIONS
+# ============================================
+
+# Função: analyze-chart
+# Descrição: Análise técnica de gráficos para opções binárias
+# JWT: Desabilitado (permite acesso público)
 [functions.analyze-chart]
 verify_jwt = false
 
+# Função: manage-users
+# Descrição: Gerenciamento de usuários (CRUD) - apenas admins
+# JWT: Habilitado (requer autenticação)
 [functions.manage-users]
 verify_jwt = true
