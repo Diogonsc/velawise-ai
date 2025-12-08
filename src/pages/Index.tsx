@@ -10,16 +10,86 @@ import { supabase } from "@/integrations/supabase/client";
 
 interface AnalysisResultData {
   pair: string;
-  direction1min: "CALL" | "PUT";
-  direction5min: "CALL" | "PUT";
+  currentTime?: string;
+  currentTime24h?: string;
+  currentPrice?: string;
+  timeframe?: string;
+  direction1min: "CALL" | "PUT" | "AGUARDAR";
+  direction5min: "CALL" | "PUT" | "AGUARDAR";
+  entryTime1min?: string;
+  entryTime5min?: string;
   confidence1min: number;
   confidence5min: number;
   analysis: string;
-  economicEvents: string[];
-  technicalIndicators: {
+  detailedAnalysis?: string;
+  economicEvents?: string[] | {
+    next5min?: string[];
+    next30min?: string[];
+    impact?: string;
+  };
+  technicalIndicators?: {
     trend: string;
     support: string;
     resistance: string;
+    candlePattern?: string;
+  };
+  validationScore?: {
+    fibonacci?: number;
+    candlePattern?: number;
+    rsi?: number;
+    macd?: number;
+    bollingerBands?: number;
+    volume?: number;
+    supportResistance?: number;
+    ema?: number;
+    bonus?: number;
+    total?: number;
+    maxPossible?: number;
+    percentage?: number;
+  };
+  executiveSummary?: {
+    shouldOperate?: boolean;
+    bestTimeframe?: string;
+    overallQuality?: string;
+    keyStrengths?: string[];
+    keyWeaknesses?: string[];
+    recommendation?: string;
+  };
+  operation1min?: {
+    direction: "CALL" | "PUT" | "AGUARDAR";
+    currentCandleTime?: string;
+    entryTime?: string;
+    expiryTime?: string;
+    confidence?: number;
+    confluenceCount?: number;
+    validationPoints?: string;
+    projectedMove?: string;
+    reasoning?: string;
+    warnings?: string[];
+    galeStrategy?: {
+      recommended?: boolean;
+      maxGales?: number;
+      galeDirection?: string;
+      reasoning?: string;
+    };
+  };
+  operation5min?: {
+    direction: "CALL" | "PUT" | "AGUARDAR";
+    currentCandleTime?: string;
+    entryTime?: string;
+    expiryTime?: string;
+    confidence?: number;
+    confluenceCount?: number;
+    validationPoints?: string;
+    projectedMove?: string;
+    reasoning?: string;
+    warnings?: string[];
+    galeStrategy?: {
+      recommended?: boolean;
+      maxGales?: number;
+      galeDirection?: string;
+      reasoning?: string;
+    };
   };
 }
 
@@ -75,27 +145,44 @@ const Index = () => {
         throw new Error(data.error);
       }
 
-      // Ensure the data has the expected structure
+      // Mapeia a nova estrutura da API para o formato esperado pelo componente
       const result: AnalysisResultData = {
         pair: data.pair || "N/D",
-        direction1min: data.direction1min || "CALL",
-        direction5min: data.direction5min || "CALL",
-        confidence1min: data.confidence1min || 50,
-        confidence5min: data.confidence5min || 50,
-        analysis: data.analysis || "Análise não disponível",
+        currentTime: data.currentTime,
+        currentTime24h: data.currentTime24h,
+        currentPrice: data.currentPrice,
+        timeframe: data.timeframe,
+        // Mapeia operation1min para direction1min (compatibilidade)
+        direction1min: data.operation1min?.direction || data.direction1min || "AGUARDAR",
+        // Mapeia operation5min para direction5min (compatibilidade)
+        direction5min: data.operation5min?.direction || data.direction5min || "AGUARDAR",
+        entryTime1min: data.operation1min?.entryTime,
+        entryTime5min: data.operation5min?.entryTime,
+        confidence1min: data.operation1min?.confidence || data.confidence1min || 0,
+        confidence5min: data.operation5min?.confidence || data.confidence5min || 0,
+        analysis: data.detailedAnalysis || data.analysis || "Análise não disponível",
+        detailedAnalysis: data.detailedAnalysis,
         economicEvents: data.economicEvents || [],
         technicalIndicators: data.technicalIndicators || {
           trend: "N/D",
-          support: "N/D",
-          resistance: "N/D"
-        }
+          support: data.supportResistance?.nearestSupport?.toString() || "N/D",
+          resistance: data.supportResistance?.nearestResistance?.toString() || "N/D",
+          candlePattern: data.candlePattern?.detected
+        },
+        validationScore: data.validationScore,
+        executiveSummary: data.executiveSummary,
+        operation1min: data.operation1min,
+        operation5min: data.operation5min
       };
 
       setAnalysisResult(result);
 
+      const direction1minDisplay = result.direction1min === "AGUARDAR" ? "AGUARDAR" : result.direction1min;
+      const direction5minDisplay = result.direction5min === "AGUARDAR" ? "AGUARDAR" : result.direction5min;
+      
       toast({
         title: "Análise concluída!",
-        description: `Sugestão para ${result.pair}: ${result.direction1min} (1min) / ${result.direction5min} (5min)`,
+        description: `Análise para ${result.pair}: ${direction1minDisplay} (1min - ${result.confidence1min}%) / ${direction5minDisplay} (5min - ${result.confidence5min}%)`,
       });
     } catch (error) {
       console.error('Erro:', error);

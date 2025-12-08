@@ -10,7 +10,7 @@ const corsHeaders = {
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
@@ -32,7 +32,10 @@ serve(async (req) => {
     } = await supabaseClient.auth.getUser();
 
     if (userError || !user) {
-      throw new Error("Unauthorized");
+      return new Response(
+        JSON.stringify({ error: "Não autorizado" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // Verify user is admin using the user_roles table
@@ -43,7 +46,10 @@ serve(async (req) => {
       .single();
 
     if (!userRole || userRole.role !== "admin") {
-      throw new Error("Forbidden: Admin access required");
+      return new Response(
+        JSON.stringify({ error: "Acesso negado: privilégios de administrador necessários" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // Create admin client with service role for user management
@@ -66,7 +72,10 @@ serve(async (req) => {
       const { email, password, full_name, role } = await req.json();
 
       if (!email || !password) {
-        throw new Error("Email and password are required");
+        return new Response(
+          JSON.stringify({ error: "Email e senha são obrigatórios" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
       // Create user in auth
@@ -80,7 +89,13 @@ serve(async (req) => {
         },
       });
 
-      if (authError) throw authError;
+      if (authError) {
+        console.error("Erro ao criar usuário:", authError);
+        return new Response(
+          JSON.stringify({ error: authError.message || "Erro ao criar usuário" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
       // Update profile to set created_by
       const { error: profileError } = await supabaseAdmin
@@ -92,7 +107,8 @@ serve(async (req) => {
         .eq("id", authData.user.id);
 
       if (profileError) {
-        console.error("Profile update error:", profileError);
+        console.error("Erro ao atualizar perfil:", profileError);
+        // Não falha a requisição, apenas loga o erro
       }
 
       return new Response(
@@ -108,7 +124,10 @@ serve(async (req) => {
       const { userId, email, full_name, role, password } = await req.json();
 
       if (!userId) {
-        throw new Error("User ID is required");
+        return new Response(
+          JSON.stringify({ error: "ID do usuário é obrigatório" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
       // Update profile
@@ -122,7 +141,13 @@ serve(async (req) => {
           .update(updateData)
           .eq("id", userId);
 
-        if (profileError) throw profileError;
+        if (profileError) {
+          console.error("Erro ao atualizar perfil:", profileError);
+          return new Response(
+            JSON.stringify({ error: profileError.message || "Erro ao atualizar perfil" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
       }
 
       // Update role if provided
@@ -132,7 +157,13 @@ serve(async (req) => {
           .update({ role })
           .eq("user_id", userId);
 
-        if (roleError) throw roleError;
+        if (roleError) {
+          console.error("Erro ao atualizar role:", roleError);
+          return new Response(
+            JSON.stringify({ error: roleError.message || "Erro ao atualizar role" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
       }
 
       // Update password if provided
@@ -141,7 +172,13 @@ serve(async (req) => {
           userId,
           { password }
         );
-        if (passwordError) throw passwordError;
+        if (passwordError) {
+          console.error("Erro ao atualizar senha:", passwordError);
+          return new Response(
+            JSON.stringify({ error: passwordError.message || "Erro ao atualizar senha" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
       }
 
       return new Response(
@@ -158,17 +195,29 @@ serve(async (req) => {
       const userId = urlParams.get("userId");
 
       if (!userId) {
-        throw new Error("User ID is required");
+        return new Response(
+          JSON.stringify({ error: "ID do usuário é obrigatório" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
       // Prevent self-deletion
       if (userId === user.id) {
-        throw new Error("Cannot delete your own account");
+        return new Response(
+          JSON.stringify({ error: "Não é possível deletar sua própria conta" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
       const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
 
-      if (error) throw error;
+      if (error) {
+        console.error("Erro ao deletar usuário:", error);
+        return new Response(
+          JSON.stringify({ error: error.message || "Erro ao deletar usuário" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
       return new Response(
         JSON.stringify({ success: true }),
@@ -186,13 +235,25 @@ serve(async (req) => {
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (profilesError) throw profilesError;
+      if (profilesError) {
+        console.error("Erro ao buscar perfis:", profilesError);
+        return new Response(
+          JSON.stringify({ error: profilesError.message || "Erro ao buscar usuários" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
       const { data: roles, error: rolesError } = await supabaseAdmin
         .from("user_roles")
         .select("*");
 
-      if (rolesError) throw rolesError;
+      if (rolesError) {
+        console.error("Erro ao buscar roles:", rolesError);
+        return new Response(
+          JSON.stringify({ error: rolesError.message || "Erro ao buscar roles" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
       // Combine profiles with roles
       const users = profiles?.map((profile) => {
@@ -212,14 +273,21 @@ serve(async (req) => {
       );
     }
 
-    throw new Error("Invalid method or action");
-  } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
     return new Response(
-      JSON.stringify({ error: errorMessage }),
+      JSON.stringify({ error: "Método ou ação inválidos" }),
+      { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (error: unknown) {
+    console.error("Erro na função manage-users:", error);
+    const errorMessage = error instanceof Error ? error.message : "Erro desconhecido";
+    return new Response(
+      JSON.stringify({ 
+        error: errorMessage,
+        details: error instanceof Error ? error.stack : undefined
+      }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: errorMessage === "Unauthorized" ? 401 : errorMessage === "Forbidden: Admin access required" ? 403 : 400,
+        status: 500,
       }
     );
   }
