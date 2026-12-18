@@ -34,7 +34,22 @@ Variáveis do front-end (só nomes; valores reais nunca vão para o git):
 
 ## Backend (Supabase)
 
-Schema e funções em `supabase/` (detalhes em `supabase/export/README.md`).
+Schema e funções em `supabase/`. A pasta `supabase/migrations/` é a fonte da
+verdade do banco: ela reflete exatamente o que foi aplicado no projeto
+Supabase atual (`rqndhuiyqtzmqjgdjwuo`), nesta ordem:
+
+1. `20251205204355_61ecde01-0a96-493a-a686-f2d3ed4519f9.sql` — perfis e
+   papéis (`user_profiles`, `user_roles`, RLS, trigger de cadastro).
+   Aplicada em 18/12/2026 como `20251205204355_user_profiles_roles`.
+2. `20261218000001_analyses_history.sql` — histórico de análises
+   (`analyses`, RLS). Aplicada em 18/12/2026.
+
+A antiga `001_create_users_table.sql` foi removida na etapa 3 de limpeza:
+ela criava `user_profiles` com um esquema conflitante (coluna `role` na
+própria tabela) e nunca foi aplicada no projeto atual. A pasta
+`supabase/export/` (exportação antiga de 2024, sem a tabela `analyses`)
+também foi removida pelo mesmo motivo. Não recrie nenhuma das duas; schema
+novo entra como migration nova em `supabase/migrations/`.
 
 Secrets das Edge Functions (configurar no painel do Supabase ou via CLI,
 nunca no repositório nem no front-end):
