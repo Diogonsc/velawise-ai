@@ -1,4 +1,4 @@
-import { User, LogIn, LogOut, Settings } from "lucide-react";
+import { User, LogIn, LogOut, Settings, History } from "lucide-react";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -54,8 +54,8 @@ export function Header() {
             />
           </div>
           <span className="text-xl font-bold">
-            <span className="text-primary">Trade</span>
-            <span className="text-foreground">Vision</span>
+            <span className="text-primary">Vela</span>
+            <span className="text-foreground">Wise</span>
           </span>
         </div>
         
@@ -88,6 +88,10 @@ export function Header() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate("/historico")}>
+                  <History className="mr-2 h-4 w-4" />
+                  Histórico de análises
+                </DropdownMenuItem>
                 {isAdmin && (
                   <>
                     <DropdownMenuItem onClick={() => navigate("/admin")}>

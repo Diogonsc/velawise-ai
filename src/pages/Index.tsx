@@ -169,7 +169,7 @@ const Index = () => {
       
       toast({
         title: "Análise concluída!",
-        description: `Análise para ${result.pair}: ${direction1minDisplay} (1min - ${result.confidence1min}%) / ${direction5minDisplay} (5min - ${result.confidence5min}%)`,
+        description: `Análise para ${result.pair}: ${direction1minDisplay} (1min - ${result.confidence1min}%) / ${direction5minDisplay} (5min - ${result.confidence5min}%)${data.saved ? " · salva no histórico" : " · NÃO salva no histórico"}`,
       });
     } catch (error) {
       console.error('Erro:', error);
