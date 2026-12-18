@@ -1,73 +1,63 @@
-# Welcome to your Lovable project
+# VelaWise
 
-## Project info
+Analisador de print de gráfico de velas com IA: o usuário logado envia a imagem
+do gráfico e recebe uma leitura técnica (Fibonacci, padrões de candle, RSI,
+MACD, Bollinger, volume, suporte/resistência e EMAs) com sugestão para
+operações de 1 e 5 minutos (CALL, PUT ou AGUARDAR).
 
-**URL**: https://lovable.dev/projects/cc4d444e-b1ba-4cf0-875d-f7f93dae03e9
+> A análise é uma leitura probabilística feita por um modelo de visão a partir
+> da imagem. Não há garantia de acerto, e o app não recomenda gale/martingale
+> nem aumento de valor após perda. Opere com gestão de risco.
 
-## How can I edit this code?
+## Stack
 
-There are several ways of editing your application.
+- Front-end: React 18 + Vite + TypeScript + Tailwind CSS + shadcn/ui, PWA
+- Backend: Supabase (Auth, Postgres com RLS/papéis, Edge Functions)
+- IA: Google Gemini API (chamada direta da Edge Function, chave só no servidor)
+- Deploy do front-end: Vercel
 
-**Use Lovable**
+## Rodando localmente
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/cc4d444e-b1ba-4cf0-875d-f7f93dae03e9) and start prompting.
+Pré-requisitos: Node.js 18+ e npm.
 
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+```bash
+npm install
+cp .env.example .env   # preencha com a URL e a chave publicável do Supabase
+npm run dev            # http://localhost:8080
 ```
 
-**Edit a file directly in GitHub**
+Variáveis do front-end (só nomes; valores reais nunca vão para o git):
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+- `VITE_SUPABASE_PROJECT_ID`
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY` (chave publicável/anon)
 
-**Use GitHub Codespaces**
+## Backend (Supabase)
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+Schema e funções em `supabase/` (detalhes em `supabase/export/README.md`).
 
-## What technologies are used for this project?
+Secrets das Edge Functions (configurar no painel do Supabase ou via CLI,
+nunca no repositório nem no front-end):
 
-This project is built with:
+- `GEMINI_API_KEY` — chave da Gemini API criada no Google AI Studio
+- `AI_MODEL` — opcional; modelo Flash vigente (padrão no código se ausente)
+- `ALLOWED_ORIGINS` — origens aceitas no CORS, separadas por vírgula
+  (ex.: o domínio de produção na Vercel)
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+Deploy das funções:
 
-## How can I deploy this project?
+```bash
+npx supabase functions deploy analyze-chart
+npx supabase functions deploy manage-users
+```
 
-Simply open [Lovable](https://lovable.dev/projects/cc4d444e-b1ba-4cf0-875d-f7f93dae03e9) and click on Share -> Publish.
+A função `analyze-chart` exige usuário autenticado (`verify_jwt = true` e
+validação de sessão dentro da função): sem login, retorna 401 e nenhuma cota
+de IA é consumida.
 
-## Can I connect a custom domain to my Lovable project?
+## Scripts
 
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+- `npm run dev` — desenvolvimento
+- `npm run build` — build de produção
+- `npm run lint` — ESLint
+- `npm run preview` — pré-visualizar o build

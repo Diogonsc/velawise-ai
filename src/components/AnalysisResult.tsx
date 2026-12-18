@@ -52,22 +52,10 @@ interface AnalysisResultProps {
     operation1min?: {
       direction: "CALL" | "PUT" | "AGUARDAR";
       warnings?: string[];
-      galeStrategy?: {
-        recommended?: boolean;
-        maxGales?: number;
-        galeDirection?: string;
-        reasoning?: string;
-      };
     };
     operation5min?: {
       direction: "CALL" | "PUT" | "AGUARDAR";
       warnings?: string[];
-      galeStrategy?: {
-        recommended?: boolean;
-        maxGales?: number;
-        galeDirection?: string;
-        reasoning?: string;
-      };
     };
   } | null;
   isLoading: boolean;

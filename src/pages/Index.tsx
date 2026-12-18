@@ -2,7 +2,6 @@ import { useState } from "react";
 import { RotateCcw, Scan, Zap } from "lucide-react";
 import { Header } from "@/components/Header";
 import { ImageUpload } from "@/components/ImageUpload";
-import { StatsCards } from "@/components/StatsCards";
 import { AnalysisResult } from "@/components/AnalysisResult";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -66,12 +65,6 @@ interface AnalysisResultData {
     projectedMove?: string;
     reasoning?: string;
     warnings?: string[];
-    galeStrategy?: {
-      recommended?: boolean;
-      maxGales?: number;
-      galeDirection?: string;
-      reasoning?: string;
-    };
   };
   operation5min?: {
     direction: "CALL" | "PUT" | "AGUARDAR";
@@ -84,12 +77,6 @@ interface AnalysisResultData {
     projectedMove?: string;
     reasoning?: string;
     warnings?: string[];
-    galeStrategy?: {
-      recommended?: boolean;
-      maxGales?: number;
-      galeDirection?: string;
-      reasoning?: string;
-    };
   };
 }
 
@@ -277,7 +264,6 @@ const Index = () => {
 
             {/* Stats */}
             <div className="pt-4 animate-fade-in">
-              <StatsCards />
             </div>
 
             {/* CTA Card */}

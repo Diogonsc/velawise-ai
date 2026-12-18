@@ -1,37 +1,71 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.86.2";
+import { corsHeadersFor } from "../_shared/cors.ts";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+Deno.serve(async (req) => {
+  const corsHeaders = corsHeadersFor(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
 
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return json({ error: "Método não permitido" }, 405);
   }
 
   try {
+    // Autenticação obrigatória: sem sessão válida, nenhuma análise é feita
+    // (e nenhuma cota de IA é consumida).
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return json({ error: "Não autorizado: faça login para analisar." }, 401);
+    }
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const {
+      data: { user },
+      error: userError,
+    } = await supabaseClient.auth.getUser();
+    if (userError || !user) {
+      return json({ error: "Não autorizado: sessão inválida ou expirada." }, 401);
+    }
+
     const { imageBase64 } = await req.json();
-
-    if (!imageBase64) {
-      return new Response(
-        JSON.stringify({ error: 'Imagem não fornecida' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    if (!imageBase64 || typeof imageBase64 !== "string") {
+      return json({ error: "Imagem não fornecida" }, 400);
     }
 
-    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
-    if (!LOVABLE_API_KEY) {
-      console.error('LOVABLE_API_KEY não configurada');
-      return new Response(
-        JSON.stringify({ error: 'Configuração do servidor incompleta' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    // Aceita data URL ("data:image/png;base64,...") ou base64 puro.
+    const dataUrlMatch = imageBase64.match(
+      /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s,
+    );
+    const mimeType = dataUrlMatch?.[1] ?? "image/png";
+    const imageData = dataUrlMatch?.[2] ?? imageBase64;
+
+    // Chave da Gemini API: somente como secret do Supabase, nunca no código.
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
+    if (!GEMINI_API_KEY) {
+      console.error("Secret GEMINI_API_KEY não configurado no Supabase.");
+      return json(
+        {
+          error:
+            "Análise indisponível: a chave da IA ainda não foi configurada no servidor (secret GEMINI_API_KEY).",
+        },
+        500,
       );
     }
+    // Modelo configurável por secret, sem precisar de novo deploy de código.
+    const AI_MODEL = Deno.env.get("AI_MODEL") ?? "gemini-3.8-flash";
 
-    console.log('Iniciando análise técnica AVANÇADA com validação 85%+...');
+    console.log("Iniciando análise técnica do gráfico...");
 
-    const systemPrompt = `Você é um analista técnico ELITE especializado em opções binárias de 1 e 5 minutos, com foco em ALTA PRECISÃO (85%+).
+    const systemPrompt = `Você é um analista técnico especializado em opções binárias de 1 e 5 minutos. Sua análise é uma leitura probabilística do gráfico, sem garantia de acerto: seja rigoroso, prefira AGUARDAR a recomendar sem confluência, e nunca recomende aumentar o valor da operação após uma perda (nada de gale/martingale).
 
 ⚠️ REGRA FUNDAMENTAL: Suas recomendações são SEMPRE para a PRÓXIMA vela. O horário está no formato: "CURRENT HOUR: DD MMM, YYYY HH:MM:SS AM/PM (UTC-3)"
 
@@ -231,15 +265,13 @@ Confiança = (Pontos obtidos / 18) * 100
 
 REGRAS DE RECOMENDAÇÃO:
 
-15-18 pontos (85-100%): ✅ ALTA CONFIANÇA
+15-18 pontos: ✅ CONFLUÊNCIA FORTE
 - RECOMENDE operação 1min E 5min
 - "direction": "CALL" ou "PUT"
-- Pode fazer até 2 gales diretos
 
 12-14 pontos (70-84%): ⚠️ MÉDIA CONFIANÇA
 - RECOMENDE apenas 1min (não 5min)
 - "direction": "CALL" ou "PUT"
-- Máximo 1 gale direto
 - Adicione aviso: "Confiança média - operar com cautela"
 
 9-11 pontos (50-69%): 🔶 BAIXA CONFIANÇA
@@ -262,33 +294,6 @@ NÃO RECOMENDE mesmo com pontuação alta SE:
 3. Contradição entre indicadores (ex: RSI baixo mas MACD baixa)
 4. Evento econômico IMPORTANTE nos próximos 5 minutos
 5. Vela atual ainda tem >30 segundos para fechar (muita incerteza)
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-📊 ESTRATÉGIA DE GALE (Martingale Direto)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-ANÁLISE PARA GALE DIRETO:
-
-Quando o usuário PERDE a primeira operação, analise SE deve fazer GALE DIRETO (mesma direção):
-
-✅ RECOMENDE GALE DIRETO SE:
-- Pontuação original ≥12 pontos (70%+)
-- Padrões ainda válidos (não inverteram)
-- NÃO houve rompimento forte de S/R com volume
-- Foi rejeição fraca / ruído de mercado
-- Fibonacci ainda na zona ideal
-
-❌ NÃO RECOMENDE GALE SE:
-- Pontuação original <12 pontos
-- Padrões inverteram claramente
-- Rompeu S/R com volume alto
-- RSI saiu da zona extrema rapidamente
-- Formou padrão oposto forte
-
-🔄 CONSIDERE INVERTER (Gale Invertido) SE:
-- Rompimento FORTE confirmado com volume
-- Padrão oposto MUITO forte formado (3 pontos)
-- RSI cruzou para zona oposta (>70 → <30 ou vice-versa)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 📋 FORMATO DE RESPOSTA (JSON RIGOROSO)
@@ -399,13 +404,7 @@ Quando o usuário PERDE a primeira operação, analise SE deve fazer GALE DIRETO
     "validationPoints": "XX/18 pontos",
     "projectedMove": "Descrição do movimento esperado",
     "reasoning": "Explicação DETALHADA de TODOS os indicadores que suportam esta decisão",
-    "warnings": ["Lista de alertas, se houver"],
-    "galeStrategy": {
-      "recommended": true/false,
-      "maxGales": 0/1/2,
-      "galeDirection": "DIRETO (mesma) ou INVERTER ou NÃO FAZER",
-      "reasoning": "Por que fazer ou não fazer gale"
-    }
+    "warnings": ["Lista de alertas, se houver"]
   },
   
   "operation5min": {
@@ -418,13 +417,7 @@ Quando o usuário PERDE a primeira operação, analise SE deve fazer GALE DIRETO
     "validationPoints": "XX/18 pontos",
     "projectedMove": "Descrição do movimento",
     "reasoning": "Explicação DETALHADA",
-    "warnings": ["Alertas"],
-    "galeStrategy": {
-      "recommended": true/false,
-      "maxGales": 0/1/2,
-      "galeDirection": "DIRETO ou INVERTER ou NÃO FAZER",
-      "reasoning": "Explicação"
-    }
+    "warnings": ["Alertas"]
   },
   
   "riskAssessment": {
@@ -450,22 +443,7 @@ Quando o usuário PERDE a primeira operação, analise SE deve fazer GALE DIRETO
 - NÃO recomende operação com <12 pontos (70%)
 - SEMPRE explique o raciocínio completo`;
 
-    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { 
-            role: 'user', 
-            content: [
-              {
-                type: 'text',
-                text: `Analise este gráfico com RIGOR ABSOLUTO usando o sistema de 18 pontos.
+    const userPrompt = `Analise este gráfico com RIGOR ABSOLUTO usando o sistema de 18 pontos.
 
 INSTRUÇÕES CRÍTICAS:
 1. Identifique o horário no formato "CURRENT HOUR: DD MMM, YYYY HH:MM:SS AM/PM (UTC-3)"
@@ -475,6 +453,7 @@ INSTRUÇÕES CRÍTICAS:
 5. SÓ recomende operação se ≥12 pontos (70%)
 6. Explique DETALHADAMENTE cada indicador
 7. Seja CRÍTICO - é melhor AGUARDAR do que recomendar operação ruim
+8. Nunca recomende gale/martingale nem aumentar o valor após perda
 
 FOCO ESPECIAL:
 - Volume: OBRIGATÓRIO analisar (crítico!)
@@ -483,37 +462,44 @@ FOCO ESPECIAL:
 - RSI + MACD: ESSENCIAIS
 - Confluência: mínimo 3 sinais concordando
 
-RESPONDA APENAS EM JSON VÁLIDO, sem markdown.`
-              },
-              {
-                type: 'image_url',
-                image_url: {
-                  url: imageBase64
-                }
-              }
-            ]
-          }
-        ],
-        max_tokens: 4000,
-        temperature: 0.2, // Mais determinístico = mais consistente
-      }),
-    });
+RESPONDA APENAS EM JSON VÁLIDO, sem markdown.`;
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": GEMINI_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { text: userPrompt },
+                { inlineData: { mimeType, data: imageData } },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            maxOutputTokens: 4000,
+          },
+        }),
+      },
+    );
+
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('Erro na API de IA:', response.status, errorText);
+      console.error('Erro na API de IA:', response.status); void errorText;
       
       if (response.status === 429) {
         return new Response(
-          JSON.stringify({ error: 'Limite de requisições excedido. Tente novamente em alguns segundos.' }),
+          JSON.stringify({ error: 'Limite gratuito da IA atingido no momento. Tente novamente em alguns instantes.' }),
           { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-      }
-      
-      if (response.status === 402) {
-        return new Response(
-          JSON.stringify({ error: 'Créditos insuficientes. Adicione créditos à sua conta.' }),
-          { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
       
@@ -526,7 +512,9 @@ RESPONDA APENAS EM JSON VÁLIDO, sem markdown.`
     const data = await response.json();
     console.log('Resposta da IA recebida - validando...');
 
-    const aiContent = data.choices?.[0]?.message?.content;
+    const aiContent = data.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: string }) => part.text ?? "")
+      .join("");
     
     if (!aiContent) {
       console.error('Resposta vazia da IA');
@@ -575,12 +563,6 @@ RESPONDA APENAS EM JSON VÁLIDO, sem markdown.`
             "⚠️ Pontuação abaixo do mínimo recomendado",
             "Aguarde confluência de pelo menos 12 pontos para operar com segurança"
           ];
-          analysisResult.operation1min.galeStrategy = {
-            recommended: false,
-            maxGales: 0,
-            galeDirection: "NÃO FAZER",
-            reasoning: "Sem confluência suficiente para operação inicial, portanto não fazer gale"
-          };
         }
         
         // Validação de padrão incompleto
@@ -623,12 +605,6 @@ RESPONDA APENAS EM JSON VÁLIDO, sem markdown.`
             "⚠️ 5min requer maior confluência que 1min",
             "Aguarde pontuação mínima de 13.5 pontos"
           ];
-          analysisResult.operation5min.galeStrategy = {
-            recommended: false,
-            maxGales: 0,
-            galeDirection: "NÃO FAZER",
-            reasoning: "Sem confluência suficiente para 5min"
-          };
         }
       }
       
@@ -703,13 +679,7 @@ RESPONDA APENAS EM JSON VÁLIDO, sem markdown.`
           confluenceCount: 0,
           validationPoints: "0/18 pontos",
           reasoning: "Erro ao processar análise técnica. Resposta da IA inválida. Tente novamente.",
-          warnings: ["🚨 Erro no processamento - não operar"],
-          galeStrategy: {
-            recommended: false,
-            maxGales: 0,
-            galeDirection: "NÃO FAZER",
-            reasoning: "Análise falhou"
-          }
+          warnings: ["🚨 Erro no processamento - não operar"]
         },
         operation5min: {
           direction: "AGUARDAR",
@@ -717,13 +687,7 @@ RESPONDA APENAS EM JSON VÁLIDO, sem markdown.`
           confluenceCount: 0,
           validationPoints: "0/18 pontos",
           reasoning: "Erro ao processar análise técnica. Tente novamente.",
-          warnings: ["🚨 Erro no processamento - não operar"],
-          galeStrategy: {
-            recommended: false,
-            maxGales: 0,
-            galeDirection: "NÃO FAZER",
-            reasoning: "Análise falhou"
-          }
+          warnings: ["🚨 Erro no processamento - não operar"]
         },
         executiveSummary: {
           shouldOperate: false,

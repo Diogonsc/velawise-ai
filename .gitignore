@@ -9,6 +9,12 @@ lerna-debug.log*
 
 node_modules
 dist
+dev-dist
+
+# Variáveis de ambiente (nunca commitar valores reais)
+.env
+.env.*
+!.env.example
 dist-ssr
 *.local
 
