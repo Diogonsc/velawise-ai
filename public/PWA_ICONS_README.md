@@ -1,4 +1,4 @@
-# Ícones PWA - TradeVision AI
+# Ícones PWA - VelaWise
 
 Este documento explica como criar os ícones necessários para o PWA.
 

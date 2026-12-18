@@ -49,7 +49,7 @@ Função de análise técnica de gráficos com:
 - Sistema de validação de 18 pontos
 - Análise de Fibonacci, RSI, MACD, Bollinger, Volume
 - Recomendações CALL/PUT para 1min e 5min
-- Estratégia de Gale
+- Sem recomendação de gale/martingale
 - Validação pós-processamento rigorosa
 
 #### `manage-users/index.ts`
@@ -60,16 +60,16 @@ Função de gerenciamento de usuários:
 
 ### 3. config.toml
 Configuração das edge functions:
-- `analyze-chart`: JWT desabilitado (público)
+- `analyze-chart`: JWT habilitado (requer usuário autenticado)
 - `manage-users`: JWT habilitado (protegido)
 
 ## Variáveis de Ambiente Necessárias
 
 ```env
 SUPABASE_URL=https://xtmqtromvfzzgefzujxo.supabase.co
-SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-SUPABASE_SERVICE_ROLE_KEY=sua-service-role-key
-LOVABLE_API_KEY=sua-lovable-api-key
+SUPABASE_ANON_KEY=<chave-anon-do-projeto>
+SUPABASE_SERVICE_ROLE_KEY=<somente-no-servidor-nunca-no-repo>
+GEMINI_API_KEY=<chave-do-google-ai-studio>
 ```
 
 ## Como Usar Esta Exportação
@@ -95,7 +95,7 @@ npx supabase functions deploy manage-users
 
 ### 5. Configurar Secrets
 ```bash
-npx supabase secrets set LOVABLE_API_KEY=sua-chave
+npx supabase secrets set GEMINI_API_KEY=<chave-do-google-ai-studio>
 ```
 
 ## Segurança
@@ -108,7 +108,6 @@ npx supabase secrets set LOVABLE_API_KEY=sua-chave
 
 ## Admin Inicial
 
-O primeiro admin foi criado com:
-- **Email**: diogos.nascimento@outlook.com
-- **Senha**: @DLe200320
-- **Role**: admin
+O usuário admin inicial deve ser criado pelo painel do Supabase Auth ou pela
+função `manage-users`, com senha definida fora deste repositório. Nunca
+registre senhas ou chaves em arquivos versionados.

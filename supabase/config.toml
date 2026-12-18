@@ -11,9 +11,9 @@ project_id = "xtmqtromvfzzgefzujxo"
 
 # Função: analyze-chart
 # Descrição: Análise técnica de gráficos para opções binárias
-# JWT: Desabilitado (permite acesso público)
+# JWT: Habilitado (requer usuário autenticado)
 [functions.analyze-chart]
-verify_jwt = false
+verify_jwt = true
 
 # Função: manage-users
 # Descrição: Gerenciamento de usuários (CRUD) - apenas admins

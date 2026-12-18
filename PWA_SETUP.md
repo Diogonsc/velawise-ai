@@ -1,6 +1,6 @@
-# Configuração PWA - TradeVision AI
+# Configuração PWA - VelaWise
 
-Este documento descreve a implementação do Progressive Web App (PWA) na aplicação TradeVision AI.
+Este documento descreve a implementação do Progressive Web App (PWA) na aplicação VelaWise.
 
 ## ✅ O que foi implementado
 

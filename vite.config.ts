@@ -1,25 +1,23 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
-import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   server: {
     host: "::",
     port: 8080,
   },
   plugins: [
     react(),
-    mode === "development" && componentTagger(),
     VitePWA({
       registerType: "prompt",
-      includeAssets: ["favicon.ico", "robots.txt", "placeholder.svg"],
+      includeAssets: ["favicon.ico", "robots.txt"],
       injectRegister: "auto",
       manifest: {
-        name: "TradeVision AI",
-        short_name: "TradeVision",
+        name: "VelaWise",
+        short_name: "VelaWise",
         description: "Plataforma de análise de mercado financeiro com IA. Envie o print do seu gráfico de velas e receba sugestões de operação para 1 e 5 minutos.",
         theme_color: "#ffffff",
         background_color: "#ffffff",
@@ -103,7 +101,7 @@ export default defineConfig(({ mode }) => ({
         type: "module",
       },
     }),
-  ].filter(Boolean),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -119,4 +117,4 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-}));
+});

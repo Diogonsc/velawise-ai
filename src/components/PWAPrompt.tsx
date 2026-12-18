@@ -28,9 +28,9 @@ export function PWAPrompt() {
       <AlertDialog open={showInstallPrompt} onOpenChange={dismissInstallPrompt}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Instalar TradeVision AI</AlertDialogTitle>
+            <AlertDialogTitle>Instalar VelaWise</AlertDialogTitle>
             <AlertDialogDescription>
-              Instale o TradeVision AI no seu dispositivo para acesso rápido e
+              Instale o VelaWise no seu dispositivo para acesso rápido e
               funcionamento offline. Você poderá usar a aplicação como um app
               nativo!
             </AlertDialogDescription>
