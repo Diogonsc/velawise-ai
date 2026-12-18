@@ -14,6 +14,63 @@ export type Database = {
   }
   public: {
     Tables: {
+      analyses: {
+        Row: {
+          confidence_1m: number | null
+          confidence_5m: number | null
+          created_at: string
+          direction_1m: Database["public"]["Enums"]["analysis_direction"]
+          direction_5m: Database["public"]["Enums"]["analysis_direction"]
+          id: string
+          notes: string | null
+          outcome_1m: Database["public"]["Enums"]["analysis_outcome"] | null
+          outcome_5m: Database["public"]["Enums"]["analysis_outcome"] | null
+          outcome_at: string | null
+          pair: string | null
+          result: Json
+          timeframe: string | null
+          user_id: string
+          validation_percentage: number | null
+          validation_score: number | null
+        }
+        Insert: {
+          confidence_1m?: number | null
+          confidence_5m?: number | null
+          created_at?: string
+          direction_1m?: Database["public"]["Enums"]["analysis_direction"]
+          direction_5m?: Database["public"]["Enums"]["analysis_direction"]
+          id?: string
+          notes?: string | null
+          outcome_1m?: Database["public"]["Enums"]["analysis_outcome"] | null
+          outcome_5m?: Database["public"]["Enums"]["analysis_outcome"] | null
+          outcome_at?: string | null
+          pair?: string | null
+          result: Json
+          timeframe?: string | null
+          user_id: string
+          validation_percentage?: number | null
+          validation_score?: number | null
+        }
+        Update: {
+          confidence_1m?: number | null
+          confidence_5m?: number | null
+          created_at?: string
+          direction_1m?: Database["public"]["Enums"]["analysis_direction"]
+          direction_5m?: Database["public"]["Enums"]["analysis_direction"]
+          id?: string
+          notes?: string | null
+          outcome_1m?: Database["public"]["Enums"]["analysis_outcome"] | null
+          outcome_5m?: Database["public"]["Enums"]["analysis_outcome"] | null
+          outcome_at?: string | null
+          pair?: string | null
+          result?: Json
+          timeframe?: string | null
+          user_id?: string
+          validation_percentage?: number | null
+          validation_score?: number | null
+        }
+        Relationships: []
+      }
       user_profiles: {
         Row: {
           created_at: string
@@ -77,6 +134,8 @@ export type Database = {
       }
     }
     Enums: {
+      analysis_direction: "CALL" | "PUT" | "AGUARDAR"
+      analysis_outcome: "acerto" | "erro"
       app_role: "admin" | "user"
     }
     CompositeTypes: {

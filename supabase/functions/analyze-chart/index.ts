@@ -362,7 +362,49 @@ Deno.serve(async (req) => {
       };
     }
 
-    return json(analysisResult);
+    // Etapa 2: salva TODA análise concluída no servidor (inclusive
+    // AGUARDAR e erro de parse), para o registro de validação não poder
+    // ser pulado. A imagem não é armazenada. Se salvar falhar, a análise
+    // volta mesmo assim, sinalizada em saved=false.
+    const direction = (value: unknown) =>
+      value === "CALL" || value === "PUT" ? value : "AGUARDAR";
+    const numOrNull = (value: unknown) =>
+      typeof value === "number" && Number.isFinite(value) ? value : null;
+    let analysisId: string | null = null;
+    try {
+      const serviceClient = createClient(
+        Deno.env.get("SUPABASE_URL") ?? "",
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      );
+      const { data: saved, error: saveError } = await serviceClient
+        .from("analyses")
+        .insert({
+          user_id: user.id,
+          pair: typeof analysisResult.pair === "string"
+            ? analysisResult.pair
+            : null,
+          timeframe: typeof analysisResult.timeframe === "string"
+            ? analysisResult.timeframe
+            : null,
+          direction_1m: direction(analysisResult.operation1min?.direction),
+          direction_5m: direction(analysisResult.operation5min?.direction),
+          confidence_1m: numOrNull(analysisResult.operation1min?.confidence),
+          confidence_5m: numOrNull(analysisResult.operation5min?.confidence),
+          validation_score: numOrNull(analysisResult.validationScore?.total),
+          validation_percentage: numOrNull(
+            analysisResult.validationScore?.percentage,
+          ),
+          result: analysisResult,
+        })
+        .select("id")
+        .single();
+      if (saveError) throw saveError;
+      analysisId = saved.id;
+    } catch (saveError) {
+      console.error("Falha ao salvar análise no histórico:", saveError);
+    }
+
+    return json({ ...analysisResult, analysisId, saved: analysisId !== null });
   } catch (error) {
     console.error("Erro na função analyze-chart:", error);
     if (error instanceof Error && error.name === "TimeoutError") {

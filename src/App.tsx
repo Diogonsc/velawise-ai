@@ -9,6 +9,7 @@ import { PWAPrompt } from "@/components/PWAPrompt";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
 import AdminDashboard from "./pages/AdminDashboard";
+import History from "./pages/History";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -31,6 +32,14 @@ const App = () => (
               }
             />
             <Route path="/login" element={<Login />} />
+            <Route
+              path="/historico"
+              element={
+                <ProtectedRoute>
+                  <History />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/admin"
               element={
