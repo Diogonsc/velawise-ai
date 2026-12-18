@@ -8,6 +8,42 @@ interface ImageUploadProps {
   onClear: () => void;
 }
 
+// Reduz prints grandes antes do envio: lado maior de até 1280px em JPEG,
+// mantendo a legibilidade de velas/indicadores e cortando o tempo de upload
+// e de processamento da imagem pela IA. Imagens menores vão como estão.
+const MAX_IMAGE_DIMENSION = 1280;
+
+function readImage(file: File, onDone: (dataUrl: string) => void) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const original = reader.result as string;
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(
+        1,
+        MAX_IMAGE_DIMENSION / Math.max(img.width, img.height),
+      );
+      if (scale === 1) {
+        onDone(original);
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        onDone(original);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      onDone(canvas.toDataURL("image/jpeg", 0.88));
+    };
+    img.onerror = () => onDone(original);
+    img.src = original;
+  };
+  reader.readAsDataURL(file);
+}
+
 export function ImageUpload({ onImageSelect, selectedImage, onClear }: ImageUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
 
@@ -37,11 +73,7 @@ export function ImageUpload({ onImageSelect, selectedImage, onClear }: ImageUplo
     if (files && files.length > 0) {
       const file = files[0];
       if (file.type.startsWith("image/")) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          onImageSelect(file, reader.result as string);
-        };
-        reader.readAsDataURL(file);
+        readImage(file, (dataUrl) => onImageSelect(file, dataUrl));
       }
     }
   }, [onImageSelect]);
@@ -50,11 +82,7 @@ export function ImageUpload({ onImageSelect, selectedImage, onClear }: ImageUplo
     const files = e.target.files;
     if (files && files.length > 0) {
       const file = files[0];
-      const reader = new FileReader();
-      reader.onload = () => {
-        onImageSelect(file, reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      readImage(file, (dataUrl) => onImageSelect(file, dataUrl));
     }
   }, [onImageSelect]);
 
