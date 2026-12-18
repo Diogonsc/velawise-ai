@@ -322,7 +322,7 @@ export function AnalysisResult({ result, isLoading, onClear }: AnalysisResultPro
             <div className="mt-2 space-y-1">
               {result.operation1min.warnings.slice(0, 2).map((warning, idx) => (
                 <div key={idx} className="text-xs text-warning flex items-start gap-1">
-                  <AlertTriangle className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                  <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
                   <span>{warning}</span>
                 </div>
               ))}
@@ -394,7 +394,7 @@ export function AnalysisResult({ result, isLoading, onClear }: AnalysisResultPro
             <div className="mt-2 space-y-1">
               {result.operation5min.warnings.slice(0, 2).map((warning, idx) => (
                 <div key={idx} className="text-xs text-warning flex items-start gap-1">
-                  <AlertTriangle className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                  <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
                   <span>{warning}</span>
                 </div>
               ))}
@@ -459,7 +459,7 @@ export function AnalysisResult({ result, isLoading, onClear }: AnalysisResultPro
               <ul className="space-y-2">
                 {result.economicEvents.map((event, index) => (
                   <li key={index} className="flex items-start gap-2 text-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-warning mt-2 flex-shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-warning mt-2 shrink-0" />
                     <span className="text-muted-foreground">{event}</span>
                   </li>
                 ))}
@@ -475,7 +475,7 @@ export function AnalysisResult({ result, isLoading, onClear }: AnalysisResultPro
                   <ul className="space-y-1">
                     {result.economicEvents.next5min.map((event, index) => (
                       <li key={index} className="flex items-start gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-warning mt-2 flex-shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-warning mt-2 shrink-0" />
                         <span className="text-muted-foreground">{event}</span>
                       </li>
                     ))}
@@ -488,7 +488,7 @@ export function AnalysisResult({ result, isLoading, onClear }: AnalysisResultPro
                   <ul className="space-y-1">
                     {result.economicEvents.next30min.map((event, index) => (
                       <li key={index} className="flex items-start gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-warning mt-2 flex-shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-warning mt-2 shrink-0" />
                         <span className="text-muted-foreground">{event}</span>
                       </li>
                     ))}

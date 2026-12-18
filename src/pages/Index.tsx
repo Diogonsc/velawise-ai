@@ -268,7 +268,7 @@ const Index = () => {
 
             {/* CTA Card */}
             <div className="gradient-border rounded-xl p-4 flex items-center gap-4 animate-slide-up">
-              <div className="w-12 h-12 rounded-full bg-warning/20 flex items-center justify-center flex-shrink-0">
+              <div className="w-12 h-12 rounded-full bg-warning/20 flex items-center justify-center shrink-0">
                 <Zap className="w-6 h-6 text-warning" />
               </div>
               <div className="flex-1">
