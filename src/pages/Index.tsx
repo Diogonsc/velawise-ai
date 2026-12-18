@@ -3,6 +3,7 @@ import { RotateCcw, Scan, Zap } from "lucide-react";
 import { Header } from "@/components/Header";
 import { ImageUpload } from "@/components/ImageUpload";
 import { AnalysisResult } from "@/components/AnalysisResult";
+import { RiskPanel } from "@/components/RiskPanel";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +43,7 @@ interface AnalysisResultData {
     supportResistance?: number;
     ema?: number;
     bonus?: number;
+    momentum?: number;
     total?: number;
     maxPossible?: number;
     percentage?: number;
@@ -53,6 +55,17 @@ interface AnalysisResultData {
     keyStrengths?: string[];
     keyWeaknesses?: string[];
     recommendation?: string;
+  };
+  context?: {
+    higherTimeframeTrend?: string;
+    marketRegime?: string;
+    volatility?: string;
+    session?: string;
+    liquidity?: string;
+    newsProximity?: string;
+    newsDetail?: string;
+    contextVerdict?: string;
+    contextReason?: string;
   };
   operation1min?: {
     direction: "CALL" | "PUT" | "AGUARDAR";
@@ -157,6 +170,7 @@ const Index = () => {
           candlePattern: data.candlePattern?.detected
         },
         validationScore: data.validationScore,
+        context: data.context,
         executiveSummary: data.executiveSummary,
         operation1min: data.operation1min,
         operation5min: data.operation5min
@@ -193,6 +207,7 @@ const Index = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Coluna Esquerda: Upload e Botão */}
             <div className="space-y-4">
+              <RiskPanel />
               <ImageUpload 
                 onImageSelect={handleImageSelect}
                 selectedImage={selectedImage}
@@ -237,6 +252,7 @@ const Index = () => {
         ) : (
           /* Layout vertical quando não há análise */
           <div className="max-w-lg mx-auto space-y-4">
+            <RiskPanel />
             {/* Upload Section */}
             <ImageUpload 
               onImageSelect={handleImageSelect}

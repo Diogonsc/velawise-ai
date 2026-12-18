@@ -37,6 +37,7 @@ interface AnalysisResultProps {
       supportResistance?: number;
       ema?: number;
       bonus?: number;
+      momentum?: number;
       total?: number;
       maxPossible?: number;
       percentage?: number;
@@ -48,6 +49,17 @@ interface AnalysisResultProps {
       keyStrengths?: string[];
       keyWeaknesses?: string[];
       recommendation?: string;
+    };
+    context?: {
+      higherTimeframeTrend?: string;
+      marketRegime?: string;
+      volatility?: string;
+      session?: string;
+      liquidity?: string;
+      newsProximity?: string;
+      newsDetail?: string;
+      contextVerdict?: string;
+      contextReason?: string;
     };
     operation1min?: {
       direction: "CALL" | "PUT" | "AGUARDAR";
@@ -188,23 +200,23 @@ export function AnalysisResult({ result, isLoading, onClear }: AnalysisResultPro
                   <span className="text-muted-foreground">Pontuação Total</span>
                   <span className={cn(
                     "font-bold text-lg",
-                    result.validationScore.total >= 15 ? "text-success" :
-                    result.validationScore.total >= 12 ? "text-primary" :
+                    result.validationScore.total >= 12 ? "text-success" :
+                    result.validationScore.total >= 9.5 ? "text-primary" :
                     "text-warning"
                   )}>
-                    {result.validationScore.total}/{result.validationScore.maxPossible || 18} 
-                    ({result.validationScore.percentage?.toFixed(0) || Math.round((result.validationScore.total / 18) * 100)}%)
+                    {result.validationScore.total}/{result.validationScore.maxPossible || 14}
+                    ({result.validationScore.percentage?.toFixed(0) || Math.round((result.validationScore.total / (result.validationScore.maxPossible || 14)) * 100)}%)
                   </span>
                 </div>
                 <div className="h-3 bg-muted rounded-full overflow-hidden">
                   <div 
                     className={cn(
                       "h-full rounded-full transition-all duration-500",
-                      result.validationScore.total >= 15 ? "bg-success" :
-                      result.validationScore.total >= 12 ? "bg-primary" :
+                      result.validationScore.total >= 12 ? "bg-success" :
+                      result.validationScore.total >= 9.5 ? "bg-primary" :
                       "bg-warning"
                     )}
-                    style={{ width: `${(result.validationScore.total / (result.validationScore.maxPossible || 18)) * 100}%` }}
+                    style={{ width: `${(result.validationScore.total / (result.validationScore.maxPossible || 14)) * 100}%` }}
                   />
                 </div>
               </div>
@@ -251,8 +263,76 @@ export function AnalysisResult({ result, isLoading, onClear }: AnalysisResultPro
                   <span className="font-medium">{result.validationScore.supportResistance.toFixed(1)}/2</span>
                 </div>
               )}
+              {result.validationScore.momentum !== undefined && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Momentum (bloco):</span>
+                  <span className="font-medium">{result.validationScore.momentum.toFixed(1)}/4</span>
+                </div>
+              )}
+              {result.validationScore.bollingerBands !== undefined && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Bollinger:</span>
+                  <span className="font-medium">{result.validationScore.bollingerBands.toFixed(1)}/1</span>
+                </div>
+              )}
+              {result.validationScore.ema !== undefined && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">EMA 9/21/50:</span>
+                  <span className="font-medium">{result.validationScore.ema.toFixed(1)}/1</span>
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              RSI, MACD, Bollinger e EMA medem quase a mesma coisa: entram
+              juntos no bloco Momentum, com teto de 4, para o mesmo sinal
+              não contar quatro vezes. Mínimo: 9,5/14 (1min) e 10,5/14 (5min).
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Contexto antes do sinal */}
+      {result.context && (
+        <div className="gradient-border rounded-xl p-4">
+          <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+            <Shield className="w-5 h-5 text-primary" />
+            Contexto de mercado
+          </h3>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Tendência maior:</span>
+              <span className="font-medium">{result.context.higherTimeframeTrend ?? "DESCONHECIDA"}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Regime:</span>
+              <span className="font-medium">{result.context.marketRegime ?? "DESCONHECIDO"}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Volatilidade:</span>
+              <span className="font-medium">{result.context.volatility ?? "DESCONHECIDA"}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Liquidez:</span>
+              <span className="font-medium">{result.context.liquidity ?? "DESCONHECIDA"}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Sessão:</span>
+              <span className="font-medium">{result.context.session || "não identificada"}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Notícias:</span>
+              <span className="font-medium">{result.context.newsProximity ?? "DESCONHECIDA"}</span>
             </div>
           </div>
+          <p className={cn(
+            "mt-3 text-sm font-medium",
+            result.context.contextVerdict === "AGUARDAR" ? "text-warning" : "text-success",
+          )}>
+            {result.context.contextVerdict === "AGUARDAR"
+              ? "Contexto desfavorável: AGUARDAR independente da pontuação."
+              : "Contexto favorável para avaliar o sinal."}
+            {result.context.contextReason ? ` ${result.context.contextReason}` : ""}
+          </p>
         </div>
       )}
 

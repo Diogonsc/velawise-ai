@@ -12,8 +12,8 @@ import type { Tables } from "@/integrations/supabase/types";
 type Analysis = Tables<"analyses">;
 type Outcome = "acerto" | "erro";
 
-// Com payout de 85%, empatar exige acertar mais de 100/185 ≈ 54,1%.
-const BREAK_EVEN = 54.1;
+// Empate depende do payout configurado na gestão de risco:
+// acertar mais de 100/(100+payout). Padrão 85% => 54,1%.
 const TARGET_DECIDED = 30;
 
 function statsFor(rows: Analysis[], tf: "1m" | "5m") {
@@ -39,6 +39,7 @@ function DirectionBadge({ direction }: { direction: string }) {
 
 const History = () => {
   const [rows, setRows] = useState<Analysis[]>([]);
+  const [payout, setPayout] = useState(85);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
@@ -57,6 +58,15 @@ const History = () => {
       });
     } else {
       setRows(data ?? []);
+    }
+    const { data: userData } = await supabase.auth.getUser();
+    if (userData?.user) {
+      const { data: settings } = await supabase
+        .from("user_settings")
+        .select("payout_percent")
+        .eq("user_id", userData.user.id)
+        .maybeSingle();
+      if (settings) setPayout(Number(settings.payout_percent));
     }
     setLoading(false);
   }, [toast]);
@@ -95,6 +105,7 @@ const History = () => {
   const decided = s1.decided + s5.decided;
   const hits = s1.hits + s5.hits;
   const rate = decided ? (hits / decided) * 100 : null;
+  const breakEven = (100 / (100 + payout)) * 100;
   const aguardar = rows.filter(
     (r) => r.direction_1m === "AGUARDAR" && r.direction_5m === "AGUARDAR",
   ).length;
@@ -163,7 +174,7 @@ const History = () => {
               <p className="text-3xl font-bold">{fmtRate(rate)}</p>
               <p className="text-xs text-muted-foreground">
                 1min: {fmtRate(s1.rate)} · 5min: {fmtRate(s5.rate)} · empate em{" "}
-                {String(BREAK_EVEN).replace(".", ",")}% (payout 85%)
+                {breakEven.toFixed(1).replace(".", ",")}% (payout {payout}%)
               </p>
             </CardContent>
           </Card>
@@ -204,7 +215,21 @@ const History = () => {
                     </span>
                     {row.validation_score !== null && (
                       <Badge variant="outline">
-                        {row.validation_score}/18 pts
+                        {row.validation_score}/
+                        {typeof (row.result as { validationScore?: { maxPossible?: number } } | null)
+                          ?.validationScore?.maxPossible === "number"
+                          ? (row.result as { validationScore: { maxPossible: number } })
+                              .validationScore.maxPossible
+                          : 18}{" "}
+                        pts
+                      </Badge>
+                    )}
+                    {typeof (row.result as { context?: { contextVerdict?: string } } | null)
+                      ?.context?.contextVerdict === "string" && (
+                      <Badge variant="outline">
+                        contexto:{" "}
+                        {(row.result as { context: { contextVerdict: string } }).context
+                          .contextVerdict}
                       </Badge>
                     )}
                   </div>

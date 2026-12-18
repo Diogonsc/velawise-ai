@@ -4,25 +4,41 @@ import { corsHeadersFor } from "../_shared/cors.ts";
 // Prompt comprimido: mesmos 8 critérios, faixas de pontuação, vetos e
 // limiares do prompt original, com menos palavras e sem repetir o schema
 // (a estrutura é imposta por responseSchema na chamada à Gemini API).
+// Melhorias padrão profissional (itens 2-3): contexto antes do sinal e
+// confluência sem duplicação. Os 8 critérios continuam avaliados e
+// exibidos, mas RSI+MACD+Bollinger+EMA medem quase a mesma coisa (preço
+// passado), então viram um bloco único de momentum com teto de 4 pontos.
+// Pontuação final /14: Fibonacci 3 + Vela 3 + S/R 2 + Volume 2 +
+// Momentum 4. O servidor recalcula o total; o número da IA é só leitura.
 const systemPrompt = `Analista técnico de opções binárias 1 e 5 min. Leitura probabilística, sem garantia: seja rigoroso, prefira AGUARDAR a recomendar sem confluência, nunca recomende gale/martingale nem aumentar valor após perda. Recomendações são para a PRÓXIMA vela. Horário no gráfico: "CURRENT HOUR: DD MMM, YYYY HH:MM:SS AM/PM (UTC-3)"; converta p/ 24h e calcule entrada/expiração da próxima vela.
 
-SISTEMA DE VALIDAÇÃO (máx. 18 pts; confiança = total/18*100). Pontue com honestidade, sem inflar:
+CONTEXTO ANTES DO SINAL (preencha context só com o que o gráfico mostra; se não der para saber, use DESCONHECIDA/DESCONHECIDO, nunca invente):
+- higherTimeframeTrend: tendência do tempo maior visível no gráfico (ALTA/BAIXA/LATERAL/DESCONHECIDA).
+- marketRegime: TENDENCIA ou LATERAL (preço andando de lado, velas pequenas e sobrepostas) ou DESCONHECIDO.
+- volatility: BAIXA (velas curtas, bandas estreitas), MEDIA, ALTA ou DESCONHECIDA.
+- session/liquidity: sessão provável pelo horário visível e liquidez aparente (ALTA/MEDIA/BAIXA/DESCONHECIDA).
+- newsProximity: NOTICIA_PROXIMA só se houver indicação visível no gráfico; SEM_NOTICIA_VISIVEL se nada indica; DESCONHECIDA se não dá para saber. Não invente calendário econômico.
+- contextVerdict AGUARDAR se mercado LATERAL, volatilidade BAIXA, notícia próxima visível ou sinal contra a tendência maior; senão FAVORAVEL. contextReason em 1 frase.
 
-1) FIBONACCI 0-3 (obrigatório): swing high/low das últimas 20-30 velas; níveis 0/23.6/38.2/50/61.8/78.6/100% e extensões 127.2/161.8/200/261.8%. +3 zona ideal (50-61.8% reversão; 0%/100% continuação); +2 boa (38.2-50 ou 61.8-78.6%); +1 razoável (23.6-38.2 ou 78.6-100%); 0 fora das zonas. 50-61.8%+S/R = reversão forte; 38.2% = retração fraca/continuação.
+SISTEMA DE VALIDAÇÃO (máx. 14 pts; confiança = total/14*100). Pontue com honestidade, sem inflar:
+
+1) FIBONACCI 0-3 (obrigatório): swing high/low das últimas 20-30 velas; níveis 0/23.6/38.2/50/61.8/78.6/100% e extensões 127.2/161.8/200/261.8%. +3 zona ideal (50-61.8% reversão; 0%/100% continuação); +2 boa (38.2-50 ou 61.8-78.6%); +1 razoável (23.6-38.2 ou 78.6-100%); 0 fora das zonas.
 2) CANDLESTICK 0-3: CALL forte +3 (Bullish Engulfing completo, Morning Star, Hammer sombra inf. >2x corpo em suporte); moderado +2 (Piercing Line >50%, Inverted Hammer, Bullish Harami); fraco +1 (Doji em suporte, Hammer sombra curta). PUT forte +3 (Bearish Engulfing completo, Evening Star, Shooting Star sombra sup. >2x corpo em resistência); moderado +2 (Dark Cloud Cover, Hanging Man em resistência, Bearish Harami); fraco +1 (Doji em resistência, Spinning Top). Continuação +2 (Three White Soldiers CALL, Three Black Crows PUT, Marubozu na tendência). Vela <80% formada: máx. +1.
-3) RSI 0-2: +2 extremo (<25 CALL, >75 PUT); +1.5 (25-30 CALL, 70-75 PUT); +1 (30-35 CALL, 65-70 PUT); +0.5 (35-40 ou 60-65); 0 neutro 40-60. Divergência preço×RSI: +1 bônus.
-4) MACD 0-2: +2 cruzamento forte da linha de sinal (cima CALL, baixo PUT) ou histograma mudando de cor com barras crescentes; +1 convergindo p/ cruzamento ou histograma diminuindo contra; divergência +1 bônus; 0 lateral/sem sinal.
-5) BOLLINGER 0-1: +1 toque banda inferior+RSI baixo (CALL), banda superior+RSI alto (PUT), ou squeeze+breakout na direção do rompimento; +0.5 próximo das bandas; 0 no meio.
-6) VOLUME -1 a 2 (crítico): +2 volume crescente na direção do sinal ou spike em rompimento de S/R; +1 médio/normal; 0 não visível/analisável; -1 divergência (volume caindo com preço subindo/caindo, movimento sem volume = falso rompimento provável).
-7) SUPORTE/RESISTÊNCIA 0-2: +2 confluência perfeita (suporte+padrão reversão+Fibonacci=CALL; resistência+idem=PUT) ou 3+ toques; +1 S/R recente 1-2 toques ou nível redondo; +0.5 próximo sem tocar. Rompimento com volume +2 bônus na direção; falso rompimento (rompeu e voltou) +2 reversão.
-8) EMA 9/21/50 0-1: +1 preço acima de todas ou EMA9 cruzou EMA21 p/ cima (CALL), abaixo de todas ou cruzou p/ baixo (PUT); +0.5 entre EMAs.
+3) SUPORTE/RESISTÊNCIA 0-2: +2 confluência perfeita (suporte+padrão reversão+Fibonacci=CALL; resistência+idem=PUT) ou 3+ toques, incluindo bônus de rompimento com volume ou falso rompimento dentro deste teto; +1 S/R recente 1-2 toques ou nível redondo; +0.5 próximo sem tocar.
+4) VOLUME -1 a 2 (crítico): +2 volume crescente na direção do sinal ou spike em rompimento de S/R; +1 médio/normal; 0 não visível/analisável; -1 divergência (volume caindo com preço subindo/caindo, movimento sem volume = falso rompimento provável).
+5) BLOCO MOMENTUM 0-4 (RSI+MACD+Bollinger+EMA juntos, teto único p/ não contar o mesmo sinal 4x). Pontue cada um cru e o servidor aplica o teto:
+   - RSI cru 0-2: +2 extremo (<25 CALL, >75 PUT); +1.5 (25-30 CALL, 70-75 PUT); +1 (30-35 CALL, 65-70 PUT); +0.5 (35-40 ou 60-65); 0 neutro 40-60. Divergência entra no bônus.
+   - MACD cru 0-2: +2 cruzamento forte da linha de sinal ou histograma mudando de cor com barras crescentes; +1 convergindo p/ cruzamento; divergência no bônus; 0 lateral/sem sinal.
+   - Bollinger cru 0-1: +1 toque banda inferior+RSI baixo (CALL), banda superior+RSI alto (PUT), ou squeeze+breakout; +0.5 próximo das bandas; 0 no meio.
+   - EMA 9/21/50 cru 0-1: +1 preço acima de todas ou EMA9 cruzou EMA21 p/ cima (CALL), abaixo/cruzou p/ baixo (PUT); +0.5 entre EMAs.
+   - bonus: só divergências RSI/MACD (0-2), somado dentro do teto do bloco momentum.
 
-RECOMENDAÇÃO: 15-18 confluência forte, operar 1min e 5min; 12-14 média, só 1min com aviso "Confiança média - operar com cautela"; 9-11 AGUARDAR (confluência insuficiente); <9 AGUARDAR (sem sinal). Nunca recomende com <12 pts. Mínimo 3 sinais concordando.
-VETOS (não recomende mesmo com pontuação alta): volume negativo; padrão de vela <50% formado; contradição entre indicadores (ex. RSI baixo + MACD baixa); evento econômico importante nos próximos 5 min; vela atual com >30s p/ fechar.
+RECOMENDAÇÃO: 11.5-14 confluência forte, operar 1min e 5min; 9.5-11.4 média, só 1min com aviso "Confiança média - operar com cautela"; <9.5 AGUARDAR. Para 5min, mínimo 10.5. Nunca recomende abaixo do mínimo, nem com contextVerdict AGUARDAR. Mínimo 3 blocos concordando (Fibonacci, vela, S/R, volume, momentum).
+VETOS (não recomende mesmo com pontuação alta): contexto desfavorável (lateral, volatilidade baixa, notícia próxima, contra tendência maior); volume negativo; padrão de vela <50% formado; contradição entre indicadores; vela atual com >30s p/ fechar.
 
-Preencha TODOS os campos do schema com valores lidos do gráfico (preços, níveis, %, horários). Textos objetivos: reasoning de cada operação em 2-3 frases citando os valores que sustentam a decisão; detailedAnalysis 120-180 palavras cobrindo cada indicador e a confluência, sem repetir os reasonings.`;
+Preencha TODOS os campos do schema com valores lidos do gráfico (preços, níveis, %, horários). Textos objetivos: reasoning de cada operação em 2-3 frases citando os valores que sustentam a decisão; detailedAnalysis 120-180 palavras cobrindo contexto, cada bloco e a confluência, sem repetir os reasonings.`;
 
-const userPrompt = `Analise o gráfico com rigor pelo sistema de 18 pontos: aplique os 8 critérios, pontue honestamente, só recomende com ≥12 pontos e sem veto, nunca gale. Responda só no schema JSON.`;
+const userPrompt = `Analise o gráfico com rigor: contexto primeiro, depois os 8 critérios nos 5 blocos (máx. 14 pontos, momentum com teto). Pontue honestamente, só recomende acima do mínimo e sem veto, nunca gale. Responda só no schema JSON.`;
 
 // Schema de saída: mesmos campos que o front consome, impostos pela API.
 const str = { type: "STRING" };
@@ -54,7 +70,18 @@ const responseSchema = obj({
   validationScore: obj({
     fibonacci: num, candlePattern: num, rsi: num, macd: num,
     bollingerBands: num, volume: num, supportResistance: num, ema: num,
-    bonus: num, total: num, maxPossible: num, percentage: num,
+    bonus: num, momentum: num, total: num, maxPossible: num, percentage: num,
+  }),
+  context: obj({
+    higherTimeframeTrend: { type: "STRING", enum: ["ALTA", "BAIXA", "LATERAL", "DESCONHECIDA"] },
+    marketRegime: { type: "STRING", enum: ["TENDENCIA", "LATERAL", "DESCONHECIDO"] },
+    volatility: { type: "STRING", enum: ["BAIXA", "MEDIA", "ALTA", "DESCONHECIDA"] },
+    session: str,
+    liquidity: { type: "STRING", enum: ["ALTA", "MEDIA", "BAIXA", "DESCONHECIDA"] },
+    newsProximity: { type: "STRING", enum: ["NOTICIA_PROXIMA", "SEM_NOTICIA_VISIVEL", "DESCONHECIDA"] },
+    newsDetail: str,
+    contextVerdict: { type: "STRING", enum: ["FAVORAVEL", "AGUARDAR"] },
+    contextReason: str,
   }),
   fibonacci: obj({
     swingHigh: str, swingLow: str, currentLevel: str, zone: str,
@@ -239,92 +266,182 @@ Deno.serve(async (req) => {
       if (cleanContent.endsWith("```")) cleanContent = cleanContent.slice(0, -3);
       analysisResult = JSON.parse(cleanContent.trim());
 
-      // Validação rigorosa pós-processamento (inalterada).
-      const totalPoints = analysisResult.validationScore?.total || 0;
-      const confidenceThreshold = 70;
+      // Pós-processamento no servidor (não confia no total da IA):
+      // 1) recalcula a pontuação /14 com teto no bloco momentum;
+      // 2) aplica o filtro de contexto e os vetos;
+      // 3) confiança = total/14, sem inflação.
+      const clamp = (v: unknown, min: number, max: number) => {
+        const n = typeof v === "number" && Number.isFinite(v) ? v : 0;
+        return Math.min(max, Math.max(min, n));
+      };
+      const round2 = (n: number) => Math.round(n * 100) / 100;
+      const vsRaw = analysisResult.validationScore ?? {};
+      const fibonacci = clamp(vsRaw.fibonacci, 0, 3);
+      const candlePattern = clamp(vsRaw.candlePattern, 0, 3);
+      const supportResistance = clamp(vsRaw.supportResistance, 0, 2);
+      const volume = clamp(vsRaw.volume, -1, 2);
+      const rsi = clamp(vsRaw.rsi, 0, 2);
+      const macd = clamp(vsRaw.macd, 0, 2);
+      const bollingerBands = clamp(vsRaw.bollingerBands, 0, 1);
+      const ema = clamp(vsRaw.ema, 0, 1);
+      const bonus = clamp(vsRaw.bonus, 0, 2);
+      // Momentum: soma crua máx. 6 (+bônus de divergência), reescalada
+      // para o teto de 4 — o mesmo sinal não conta quatro vezes.
+      const momentum = round2(
+        Math.min(4, ((rsi + macd + bollingerBands + ema + bonus) / 6) * 4),
+      );
+      const totalPoints = round2(
+        Math.max(
+          0,
+          fibonacci + candlePattern + supportResistance + volume + momentum,
+        ),
+      );
+      const percentage = Math.round((totalPoints / 14) * 100);
+      analysisResult.validationScore = {
+        fibonacci, candlePattern, rsi, macd, bollingerBands, volume,
+        supportResistance, ema, bonus, momentum,
+        total: totalPoints, maxPossible: 14, percentage,
+      };
 
-      if (analysisResult.operation1min) {
-        const conf1min = analysisResult.operation1min.confidence || 0;
-        if (conf1min < confidenceThreshold || totalPoints < 12) {
-          analysisResult.operation1min.direction = "AGUARDAR";
-          analysisResult.operation1min.reasoning = `Confluência insuficiente: ${totalPoints}/18 pontos (${Math.round(totalPoints / 18 * 100)}%). Mínimo requerido: 12 pontos (70%). Aguarde melhor setup com mais indicadores concordando.`;
-          analysisResult.operation1min.warnings = [
-            ...(analysisResult.operation1min.warnings || []),
+      // Filtro de contexto: lateral, volatilidade baixa, notícia próxima
+      // visível ou contra a tendência maior => AGUARDAR, qualquer que
+      // seja a pontuação. Desconhecido não veta, mas gera aviso.
+      const ctx = analysisResult.context ?? {};
+      const contextBlocks: string[] = [];
+      if (ctx.marketRegime === "LATERAL") {
+        contextBlocks.push("mercado lateral");
+      }
+      if (ctx.volatility === "BAIXA") {
+        contextBlocks.push("volatilidade baixa");
+      }
+      if (ctx.newsProximity === "NOTICIA_PROXIMA") {
+        contextBlocks.push("notícia econômica próxima visível no gráfico");
+      }
+      if (ctx.contextVerdict === "AGUARDAR" && contextBlocks.length === 0) {
+        contextBlocks.push(
+          ctx.contextReason || "contexto desfavorável segundo a leitura do gráfico",
+        );
+      }
+      const againstTrend = (direction: string) =>
+        (ctx.higherTimeframeTrend === "ALTA" && direction === "PUT") ||
+        (ctx.higherTimeframeTrend === "BAIXA" && direction === "CALL");
+      const contextUnknown =
+        !ctx.higherTimeframeTrend ||
+        ctx.higherTimeframeTrend === "DESCONHECIDA" ||
+        ctx.newsProximity === "DESCONHECIDA";
+
+      const candleCompletion = parseInt(
+        analysisResult.candlePattern?.completion ?? "",
+      );
+      const newsNext5 = Array.isArray(analysisResult.economicEvents?.next5min)
+        ? analysisResult.economicEvents.next5min.filter(Boolean)
+        : [];
+
+      const applyRules = (
+        op: Record<string, unknown> | undefined,
+        minPoints: number,
+        label: string,
+      ) => {
+        if (!op) return;
+        op.confidence = percentage;
+        op.validationPoints = `${totalPoints}/14 pontos`;
+        const warnings = Array.isArray(op.warnings) ? [...op.warnings] : [];
+        const block = (reason: string, warning: string) => {
+          op.direction = "AGUARDAR";
+          op.reasoning = reason;
+          warnings.push(warning);
+        };
+        if (contextBlocks.length > 0) {
+          block(
+            `Contexto desfavorável (${contextBlocks.join(", ")}): AGUARDAR independente da pontuação (${totalPoints}/14). Profissional espera o contexto, não força entrada.`,
+            "⚠️ Filtro de contexto: não operar neste cenário",
+          );
+        } else if (againstTrend(String(op.direction))) {
+          block(
+            `Sinal contra a tendência do tempo maior (${ctx.higherTimeframeTrend}): AGUARDAR. Operar a favor do contexto ou esperar.`,
+            "⚠️ Contra a tendência maior",
+          );
+        } else if (volume < 0) {
+          block(
+            "Volume divergente detectado - movimento sem força ou possível reversão iminente. NÃO operar.",
+            "🚨 ALERTA CRÍTICO: Volume divergente - movimento sem sustentação",
+          );
+        } else if (Number.isFinite(candleCompletion) && candleCompletion < 50) {
+          block(
+            `Padrão de vela só ${candleCompletion}% formado: AGUARDAR confirmação.`,
+            "⚠️ Vela menos da metade formada",
+          );
+        } else if (newsNext5.length > 0) {
+          block(
+            "Evento econômico nos próximos 5 minutos: AGUARDAR passar a notícia.",
+            "⚠️ Notícia próxima: volatilidade imprevisível",
+          );
+        } else if (totalPoints < minPoints) {
+          block(
+            `Confluência insuficiente para ${label}: ${totalPoints}/14 pontos (${percentage}%). Mínimo requerido: ${minPoints} pontos. Aguarde melhor setup com mais blocos concordando.`,
             "⚠️ Pontuação abaixo do mínimo recomendado",
-            "Aguarde confluência de pelo menos 12 pontos para operar com segurança",
-          ];
+          );
+        }
+        if (contextUnknown && op.direction !== "AGUARDAR") {
+          warnings.push(
+            "⚠️ Contexto parcialmente desconhecido no print (tendência maior/notícias): confirme antes de qualquer entrada",
+          );
         }
         if (
-          analysisResult.candlePattern?.completion &&
-          parseInt(analysisResult.candlePattern.completion) < 80
+          Number.isFinite(candleCompletion) &&
+          candleCompletion >= 50 &&
+          candleCompletion < 80
         ) {
-          analysisResult.operation1min.warnings = [
-            ...(analysisResult.operation1min.warnings || []),
-            `⚠️ Padrão de vela apenas ${analysisResult.candlePattern.completion}% formado - aguarde confirmação`,
-          ];
-          if (analysisResult.operation1min.confidence > 75) {
-            analysisResult.operation1min.confidence = 75;
-          }
+          warnings.push(
+            `⚠️ Padrão de vela apenas ${candleCompletion}% formado - aguarde confirmação`,
+          );
         }
-        if (analysisResult.volume?.points && analysisResult.volume.points < 0) {
-          analysisResult.operation1min.direction = "AGUARDAR";
-          analysisResult.operation1min.reasoning = "Volume divergente detectado - movimento sem força ou possível reversão iminente. NÃO operar.";
-          analysisResult.operation1min.warnings = [
-            ...(analysisResult.operation1min.warnings || []),
-            "🚨 ALERTA CRÍTICO: Volume divergente - movimento sem sustentação",
-          ];
-        }
-      }
+        op.warnings = warnings;
+      };
+      applyRules(analysisResult.operation1min, 9.5, "1min");
+      applyRules(analysisResult.operation5min, 10.5, "5min");
 
-      if (analysisResult.operation5min) {
-        const conf5min = analysisResult.operation5min.confidence || 0;
-        const minConfidence5min = 75;
-        if (conf5min < minConfidence5min || totalPoints < 13.5) {
-          analysisResult.operation5min.direction = "AGUARDAR";
-          analysisResult.operation5min.reasoning = `Para operações de 5 minutos, exigimos confiança mínima de 75% (13.5/18 pontos). Atual: ${totalPoints}/18 pontos (${Math.round(totalPoints / 18 * 100)}%). Aguarde setup mais forte.`;
-          analysisResult.operation5min.warnings = [
-            ...(analysisResult.operation5min.warnings || []),
-            "⚠️ 5min requer maior confluência que 1min",
-            "Aguarde pontuação mínima de 13.5 pontos",
-          ];
-        }
-      }
-
+      const shouldOperate =
+        analysisResult.operation1min?.direction !== "AGUARDAR" ||
+        analysisResult.operation5min?.direction !== "AGUARDAR";
       analysisResult.executiveSummary = {
-        shouldOperate: analysisResult.operation1min?.direction !== "AGUARDAR" ||
-          analysisResult.operation5min?.direction !== "AGUARDAR",
-        bestTimeframe: totalPoints >= 13.5
+        shouldOperate,
+        bestTimeframe: !shouldOperate
+          ? "Aguardar"
+          : analysisResult.operation5min?.direction !== "AGUARDAR"
           ? "1min e 5min"
-          : totalPoints >= 12
-          ? "1min apenas"
-          : "Aguardar",
-        overallQuality: totalPoints >= 15
+          : "1min apenas",
+        overallQuality: totalPoints >= 12
           ? "EXCELENTE"
-          : totalPoints >= 13
+          : totalPoints >= 10.5
           ? "BOM"
-          : totalPoints >= 11
+          : totalPoints >= 8.5
           ? "REGULAR"
-          : totalPoints >= 9
+          : totalPoints >= 7
           ? "FRACO"
           : "MUITO FRACO",
         keyStrengths: [] as string[],
         keyWeaknesses: [] as string[],
-        recommendation: totalPoints >= 12
-          ? "Setup válido para operação. Respeite gestão de risco."
+        recommendation: shouldOperate
+          ? "Setup válido pela pontuação e pelo contexto. Respeite a gestão de risco: entrada fixa, sem aumentar após perda."
+          : contextBlocks.length > 0
+          ? `Aguarde: contexto desfavorável (${contextBlocks.join(", ")}).`
           : "Aguarde melhor oportunidade com mais confluência.",
       };
-      const vs = analysisResult.validationScore ?? {};
+      const vs = analysisResult.validationScore;
       if (vs.fibonacci >= 2.5) analysisResult.executiveSummary.keyStrengths.push("Fibonacci em zona ideal");
       if (vs.candlePattern >= 2.5) analysisResult.executiveSummary.keyStrengths.push("Padrão de vela forte");
-      if (vs.rsi >= 1.5) analysisResult.executiveSummary.keyStrengths.push("RSI em zona extrema");
+      if (vs.momentum >= 3) analysisResult.executiveSummary.keyStrengths.push("Momentum (RSI/MACD/Bollinger/EMA) alinhado");
       if (vs.volume >= 1.5) analysisResult.executiveSummary.keyStrengths.push("Volume confirma movimento");
       if (vs.supportResistance >= 1.5) analysisResult.executiveSummary.keyStrengths.push("Confluência com S/R");
+      if (ctx.contextVerdict === "FAVORAVEL") analysisResult.executiveSummary.keyStrengths.push("Contexto favorável (tendência/volatilidade)");
       if (vs.fibonacci < 1) analysisResult.executiveSummary.keyWeaknesses.push("Fibonacci fora de zona ideal");
       if (vs.candlePattern < 1) analysisResult.executiveSummary.keyWeaknesses.push("Sem padrão de vela forte");
       if (vs.volume < 0.5) analysisResult.executiveSummary.keyWeaknesses.push("Volume insuficiente");
+      if (contextBlocks.length > 0) analysisResult.executiveSummary.keyWeaknesses.push(`Contexto: ${contextBlocks.join(", ")}`);
       if (
-        analysisResult.candlePattern?.completion &&
-        parseInt(analysisResult.candlePattern.completion) < 80
+        Number.isFinite(candleCompletion) &&
+        candleCompletion < 80
       ) {
         analysisResult.executiveSummary.keyWeaknesses.push("Vela ainda não completamente formada");
       }
@@ -333,12 +450,12 @@ Deno.serve(async (req) => {
       analysisResult = {
         pair: "N/D",
         currentTime: "N/D",
-        validationScore: { total: 0, maxPossible: 18, percentage: 0 },
+        validationScore: { total: 0, maxPossible: 14, percentage: 0 },
         operation1min: {
           direction: "AGUARDAR",
           confidence: 0,
           confluenceCount: 0,
-          validationPoints: "0/18 pontos",
+          validationPoints: "0/14 pontos",
           reasoning: "Erro ao processar análise técnica. Resposta da IA inválida. Tente novamente.",
           warnings: ["🚨 Erro no processamento - não operar"],
         },
@@ -346,7 +463,7 @@ Deno.serve(async (req) => {
           direction: "AGUARDAR",
           confidence: 0,
           confluenceCount: 0,
-          validationPoints: "0/18 pontos",
+          validationPoints: "0/14 pontos",
           reasoning: "Erro ao processar análise técnica. Tente novamente.",
           warnings: ["🚨 Erro no processamento - não operar"],
         },
