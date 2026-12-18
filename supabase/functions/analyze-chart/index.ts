@@ -230,6 +230,7 @@ Deno.serve(async (req) => {
     }
 
     // deno-lint-ignore no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let analysisResult: any;
     try {
       let cleanContent = aiContent.trim();
