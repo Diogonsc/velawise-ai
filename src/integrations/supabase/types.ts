@@ -71,6 +71,36 @@ export type Database = {
         }
         Relationships: []
       }
+      user_settings: {
+        Row: {
+          bankroll: number
+          created_at: string
+          max_daily_loss_percent: number
+          payout_percent: number
+          risk_percent: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          bankroll?: number
+          created_at?: string
+          max_daily_loss_percent?: number
+          payout_percent?: number
+          risk_percent?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bankroll?: number
+          created_at?: string
+          max_daily_loss_percent?: number
+          payout_percent?: number
+          risk_percent?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_profiles: {
         Row: {
           created_at: string
