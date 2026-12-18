@@ -31,6 +31,73 @@ function statsFor(rows: Analysis[], tf: "1m" | "5m") {
 const fmtRate = (rate: number | null) =>
   rate === null ? "—" : `${rate.toFixed(1).replace(".", ",")}%`;
 
+const fmtScore = (score: number | null) =>
+  score === null ? "—" : score.toFixed(1).replace(".", ",");
+
+// Critérios como ficam salvos em result.validationScore. Os 5 blocos que
+// somam /14 primeiro; RSI/MACD/Bollinger/EMA são os componentes crus do
+// bloco Momentum, mostrados para ver qual deles realmente antecede acerto.
+const CRITERIA = [
+  { key: "fibonacci", label: "Fibonacci", max: 3 },
+  { key: "candlePattern", label: "Padrão de vela", max: 3 },
+  { key: "supportResistance", label: "Suporte/Resistência", max: 2 },
+  { key: "volume", label: "Volume", max: 2 },
+  { key: "momentum", label: "Momentum (bloco)", max: 4 },
+  { key: "rsi", label: "· RSI", max: 2 },
+  { key: "macd", label: "· MACD", max: 2 },
+  { key: "bollingerBands", label: "· Bollinger", max: 1 },
+  { key: "ema", label: "· EMA", max: 1 },
+] as const;
+
+type CriterionKey = (typeof CRITERIA)[number]["key"];
+
+function criterionScore(row: Analysis, key: CriterionKey): number | null {
+  const vs = (
+    row.result as { validationScore?: Record<string, unknown> } | null
+  )?.validationScore;
+  const value = vs?.[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+// Para cada critério: média da nota nas chamadas que acertaram vs. nas que
+// erraram, e taxa de acerto quando o critério estava forte (>= 2/3 do teto).
+// Cada timeframe marcado (1min/5min) conta como uma chamada decidida,
+// igual ao contador de progresso acima.
+function criterionStats(rows: Analysis[]) {
+  const decided: { row: Analysis; hit: boolean }[] = [];
+  for (const row of rows) {
+    for (const tf of ["1m", "5m"] as const) {
+      const outcome = row[`outcome_${tf}`];
+      if (row[`direction_${tf}`] !== "AGUARDAR" && outcome !== null) {
+        decided.push({ row, hit: outcome === "acerto" });
+      }
+    }
+  }
+  return CRITERIA.map(({ key, label, max }) => {
+    const scored = decided
+      .map(({ row, hit }) => ({ score: criterionScore(row, key), hit }))
+      .filter(
+        (s): s is { score: number; hit: boolean } => s.score !== null,
+      );
+    const avg = (list: typeof scored) =>
+      list.length
+        ? list.reduce((sum, s) => sum + s.score, 0) / list.length
+        : null;
+    const strong = scored.filter((s) => s.score >= (max * 2) / 3);
+    const strongHits = strong.filter((s) => s.hit).length;
+    return {
+      key,
+      label,
+      max,
+      n: scored.length,
+      avgHit: avg(scored.filter((s) => s.hit)),
+      avgMiss: avg(scored.filter((s) => !s.hit)),
+      strongN: strong.length,
+      strongRate: strong.length ? (strongHits / strong.length) * 100 : null,
+    };
+  }).filter((c) => c.n > 0);
+}
+
 function DirectionBadge({ direction }: { direction: string }) {
   const variant =
     direction === "CALL" ? "default" : direction === "PUT" ? "destructive" : "secondary";
@@ -109,6 +176,7 @@ const History = () => {
   const aguardar = rows.filter(
     (r) => r.direction_1m === "AGUARDAR" && r.direction_5m === "AGUARDAR",
   ).length;
+  const criteria = useMemo(() => criterionStats(rows), [rows]);
 
   const outcomeButtons = (row: Analysis, tf: "1m" | "5m") => {
     if (row[`direction_${tf}`] === "AGUARDAR") {
@@ -195,6 +263,68 @@ const History = () => {
             </CardContent>
           </Card>
         </div>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Estatística por critério</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {criteria.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Ainda sem chamada decidida com nota por critério. Conforme
+                você marcar acerto/erro nas análises abaixo, esta tabela
+                mostra quais critérios realmente antecedem acerto — e quais
+                só fazem número.
+              </p>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-muted-foreground">
+                        <th className="py-1 pr-2 font-medium">Critério</th>
+                        <th className="py-1 pr-2 font-medium">Nota média no acerto</th>
+                        <th className="py-1 pr-2 font-medium">Nota média no erro</th>
+                        <th className="py-1 pr-2 font-medium">Acerto com critério forte</th>
+                        <th className="py-1 font-medium">Amostra</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {criteria.map((c) => (
+                        <tr key={c.key} className="border-t border-border/50">
+                          <td className="py-1.5 pr-2 font-medium">{c.label}</td>
+                          <td className="py-1.5 pr-2">
+                            {fmtScore(c.avgHit)}/{c.max}
+                          </td>
+                          <td className="py-1.5 pr-2">
+                            {fmtScore(c.avgMiss)}/{c.max}
+                          </td>
+                          <td className="py-1.5 pr-2">
+                            {fmtRate(c.strongRate)}
+                            {c.strongN > 0 && (
+                              <span className="text-xs text-muted-foreground">
+                                {" "}
+                                ({c.strongN} forte{c.strongN > 1 ? "s" : ""})
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-1.5">{c.n}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  "Forte" = nota de pelo menos 2/3 do teto do critério. Cada
+                  timeframe marcado (1min e 5min) conta como uma chamada.
+                  {decided < TARGET_DECIDED
+                    ? ` Com menos de ${TARGET_DECIDED} decididas isto é só leitura inicial, não conclusão: amostra pequena mente.`
+                    : " Compare com o empate do payout antes de tirar conclusão."}
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
 
         {loading ? (
           <p className="text-muted-foreground">Carregando…</p>
