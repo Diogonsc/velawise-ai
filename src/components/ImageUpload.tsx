@@ -96,11 +96,11 @@ export function ImageUpload({ onImageSelect, selectedImage, onClear }: ImageUplo
         />
         <button
           onClick={onClear}
-          className="absolute top-3 right-3 w-8 h-8 bg-background/90 backdrop-blur-sm rounded-full flex items-center justify-center text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
+          className="absolute top-3 right-3 w-8 h-8 bg-background/90 backdrop-blur-xs rounded-full flex items-center justify-center text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
-        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background/90 to-transparent p-4">
+        <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-background/90 to-transparent p-4">
           <p className="text-sm text-muted-foreground">Imagem do gráfico carregada</p>
         </div>
       </div>
