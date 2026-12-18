@@ -68,9 +68,14 @@ const History = () => {
   const mark = async (row: Analysis, tf: "1m" | "5m", outcome: Outcome) => {
     const field = `outcome_${tf}` as const;
     const next = row[field] === outcome ? null : outcome;
+    const outcomeAt = new Date().toISOString();
     const { error } = await supabase
       .from("analyses")
-      .update({ [field]: next, outcome_at: new Date().toISOString() })
+      .update(
+        tf === "1m"
+          ? { outcome_1m: next, outcome_at: outcomeAt }
+          : { outcome_5m: next, outcome_at: outcomeAt },
+      )
       .eq("id", row.id);
     if (error) {
       toast({
