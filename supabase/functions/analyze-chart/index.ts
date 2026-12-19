@@ -36,7 +36,7 @@ SISTEMA DE VALIDAÇÃO (máx. 14 pts; confiança = total/14*100). Pontue com hon
 RECOMENDAÇÃO: 11.5-14 confluência forte, operar 1min e 5min; 9.5-11.4 média, só 1min com aviso "Confiança média - operar com cautela"; <9.5 AGUARDAR. Para 5min, mínimo 10.5. Nunca recomende abaixo do mínimo, nem com contextVerdict AGUARDAR. Mínimo 3 blocos concordando (Fibonacci, vela, S/R, volume, momentum).
 VETOS (não recomende mesmo com pontuação alta): contexto desfavorável (lateral, volatilidade baixa, notícia próxima, contra tendência maior); volume negativo; padrão de vela <50% formado; contradição entre indicadores; vela atual com >30s p/ fechar.
 
-Preencha TODOS os campos do schema com valores lidos do gráfico (preços, níveis, %, horários). Textos objetivos: reasoning de cada operação em 2-3 frases citando os valores que sustentam a decisão; detailedAnalysis 120-180 palavras cobrindo contexto, cada bloco e a confluência, sem repetir os reasonings.`;
+Preencha TODOS os campos do schema com valores lidos do gráfico (preços, níveis, %, horários). Textos curtos e objetivos (resposta enxuta = análise mais rápida): reasoning de cada operação em 1-2 frases citando os valores que sustentam a decisão; demais textos livres em no máx. 1 frase curta; detailedAnalysis 80-120 palavras cobrindo contexto, cada bloco e a confluência, sem repetir os reasonings.`;
 
 const userPrompt = `Analise o gráfico com rigor: contexto primeiro, depois os 8 critérios nos 5 blocos (máx. 14 pontos, momentum com teto). Pontue honestamente, só recomende acima do mínimo e sem veto, nunca gale. Responda só no schema JSON.`;
 
@@ -188,9 +188,11 @@ Deno.serve(async (req) => {
       `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`,
       {
         method: "POST",
-        // Sem teto, um provedor travado segura a função até o timeout da
-        // plataforma (~150s). 40s falha rápido com erro claro.
-        signal: AbortSignal.timeout(40000),
+        // Print real leva mais que o gráfico sintético dos testes: em
+        // 2026-12-19 a IA passou de 40s e a função desistia antes da
+        // resposta (504). 90s dá folga e ainda fica abaixo do timeout
+        // da plataforma (~150s), com erro claro se estourar.
+        signal: AbortSignal.timeout(90000),
         headers: {
           "x-goog-api-key": GEMINI_API_KEY,
           "Content-Type": "application/json",
@@ -210,9 +212,10 @@ Deno.serve(async (req) => {
             responseMimeType: "application/json",
             responseSchema,
             thinkingConfig: { thinkingLevel: AI_THINKING_LEVEL },
-            // Teto cobre raciocínio + resposta; dimensionado p/ a resposta
-            // completa do schema com folga, sem deixar gerar além do útil.
-            maxOutputTokens: 6000,
+            // Teto cobre raciocínio + resposta; com os textos livres
+            // encurtados, 4500 cobre o schema completo com folga e
+            // corta geração além do útil (menos tokens = menos tempo).
+            maxOutputTokens: 4500,
           },
         }),
       },
@@ -220,7 +223,12 @@ Deno.serve(async (req) => {
     let response = await callGemini();
     // Uma retentativa curta em erro transitório do provedor (500/502/503),
     // comum no tier gratuito; 429 não retenta para não queimar cota.
-    if ([500, 502, 503].includes(response.status)) {
+    // Só retenta se a 1ª tentativa foi rápida: com timeout de 90s, uma
+    // retentativa após erro lento estouraria o limite da plataforma.
+    if (
+      [500, 502, 503].includes(response.status) &&
+      Date.now() - startedAt < 30000
+    ) {
       await response.text().catch(() => "");
       await new Promise((resolve) => setTimeout(resolve, 1500));
       response = await callGemini();
