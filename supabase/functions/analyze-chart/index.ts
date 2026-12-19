@@ -36,14 +36,19 @@ SISTEMA DE VALIDAÇÃO (máx. 14 pts; confiança = total/14*100). Pontue com hon
 RECOMENDAÇÃO: 11.5-14 confluência forte, operar 1min e 5min; 9.5-11.4 média, só 1min com aviso "Confiança média - operar com cautela"; <9.5 AGUARDAR. Para 5min, mínimo 10.5. Nunca recomende abaixo do mínimo, nem com contextVerdict AGUARDAR. Mínimo 3 blocos concordando (Fibonacci, vela, S/R, volume, momentum).
 VETOS (não recomende mesmo com pontuação alta): contexto desfavorável (lateral, volatilidade baixa, notícia próxima, contra tendência maior); volume negativo; padrão de vela <50% formado; contradição entre indicadores; vela atual com >30s p/ fechar.
 
-Preencha TODOS os campos do schema com valores lidos do gráfico (preços, níveis, %, horários). Textos curtos e objetivos (resposta enxuta = análise mais rápida): reasoning de cada operação em 1-2 frases citando os valores que sustentam a decisão; demais textos livres em no máx. 1 frase curta; detailedAnalysis 80-120 palavras cobrindo contexto, cada bloco e a confluência, sem repetir os reasonings.`;
+Preencha TODOS os campos do schema com valores lidos do gráfico. Resposta enxuta = análise mais rápida: reasoning de cada operação em 1 frase curta citando os valores que sustentam a decisão; warnings no máx. 2 itens curtos por operação; detailedAnalysis 40-60 palavras cobrindo contexto e confluência, sem repetir os reasonings. Não invente eventos econômicos: economicEvents.next5min só com indicação visível no gráfico, senão lista vazia.`;
 
 const userPrompt = `Analise o gráfico com rigor: contexto primeiro, depois os 8 critérios nos 5 blocos (máx. 14 pontos, momentum com teto). Pontue honestamente, só recomende acima do mínimo e sem veto, nunca gale. Responda só no schema JSON.`;
 
-// Schema de saída: mesmos campos que o front consome, impostos pela API.
+// Schema de saída enxuto (2026-12-19): só os campos que o front exibe, o
+// histórico usa ou o servidor precisa para pontuar/vetar. Saíram os blocos
+// descritivos que ninguém lia (fibonacci detalhado, indicators, volume,
+// riskAssessment, projectedMove etc.): menos tokens gerados = resposta
+// mais rápida no tier gratuito, onde print real estourou 90s. O servidor
+// continua recalculando total/confiança e aplicando vetos; scoring /14,
+// thresholds, contexto e risco intactos.
 const str = { type: "STRING" };
 const num = { type: "NUMBER" };
-const bool = { type: "BOOLEAN" };
 const obj = (properties: Record<string, unknown>, required?: string[]) => ({
   type: "OBJECT",
   properties,
@@ -51,26 +56,20 @@ const obj = (properties: Record<string, unknown>, required?: string[]) => ({
 });
 const operation = obj({
   direction: { type: "STRING", enum: ["CALL", "PUT", "AGUARDAR"] },
-  currentCandleTime: str,
   entryTime: str,
-  expiryTime: str,
-  confidence: num,
-  confluenceCount: num,
-  validationPoints: str,
-  projectedMove: str,
   reasoning: str,
   warnings: { type: "ARRAY", items: str },
 });
 const responseSchema = obj({
   pair: str,
   currentTime: str,
-  currentTime24h: str,
   currentPrice: str,
   timeframe: str,
+  // Só os pontos crus; momentum/total/percentage o servidor recalcula.
   validationScore: obj({
     fibonacci: num, candlePattern: num, rsi: num, macd: num,
     bollingerBands: num, volume: num, supportResistance: num, ema: num,
-    bonus: num, momentum: num, total: num, maxPossible: num, percentage: num,
+    bonus: num,
   }),
   context: obj({
     higherTimeframeTrend: { type: "STRING", enum: ["ALTA", "BAIXA", "LATERAL", "DESCONHECIDA"] },
@@ -79,43 +78,18 @@ const responseSchema = obj({
     session: str,
     liquidity: { type: "STRING", enum: ["ALTA", "MEDIA", "BAIXA", "DESCONHECIDA"] },
     newsProximity: { type: "STRING", enum: ["NOTICIA_PROXIMA", "SEM_NOTICIA_VISIVEL", "DESCONHECIDA"] },
-    newsDetail: str,
     contextVerdict: { type: "STRING", enum: ["FAVORAVEL", "AGUARDAR"] },
     contextReason: str,
   }),
-  fibonacci: obj({
-    swingHigh: str, swingLow: str, currentLevel: str, zone: str,
-    closestLevel: str,
-    extensions: obj({ target127: str, target161: str, target200: str }),
-    signal: str, reasoning: str,
-  }),
-  candlePattern: obj({
-    detected: str, completion: str, type: str, strength: str,
-    signal: str, description: str,
-  }),
-  indicators: obj({
-    rsi: obj({ value: str, zone: str, signal: str, divergence: bool, points: num }),
-    macd: obj({ trend: str, crossover: str, histogram: str, signal: str, divergence: bool, points: num }),
-    bollingerBands: obj({ position: str, squeeze: bool, signal: str, points: num }),
-    ema: obj({ position: str, crossover: str, signal: str, points: num }),
-  }),
-  supportResistance: obj({
-    nearestSupport: str, nearestResistance: str, pricePosition: str,
-    touches: num, breakout: str, falseBreakout: bool, points: num,
-  }),
-  volume: obj({
-    level: str, trend: str, confirmation: bool, divergence: bool,
-    points: num, analysis: str,
-  }),
+  // detected: exibido no front. completion: veto de vela <50% no servidor.
+  candlePattern: obj({ detected: str, completion: str }),
+  // Exibidos no front como suporte/resistência.
+  supportResistance: obj({ nearestSupport: str, nearestResistance: str }),
   operation1min: operation,
   operation5min: operation,
-  riskAssessment: obj({
-    overallRisk: str, marketCondition: str, volatility: str, recommendation: str,
-  }),
+  // next5min alimenta o veto de notícia; o front exibe a lista.
   economicEvents: obj({
     next5min: { type: "ARRAY", items: str },
-    next30min: { type: "ARRAY", items: str },
-    impact: str,
   }),
   detailedAnalysis: str,
 });
@@ -212,10 +186,10 @@ Deno.serve(async (req) => {
             responseMimeType: "application/json",
             responseSchema,
             thinkingConfig: { thinkingLevel: AI_THINKING_LEVEL },
-            // Teto cobre raciocínio + resposta; com os textos livres
-            // encurtados, 4500 cobre o schema completo com folga e
-            // corta geração além do útil (menos tokens = menos tempo).
-            maxOutputTokens: 4500,
+            // Teto cobre raciocínio + resposta; com o schema enxuto,
+            // 3000 cobre a resposta completa com folga e corta geração
+            // além do útil (menos tokens = menos tempo).
+            maxOutputTokens: 3000,
           },
         }),
       },
