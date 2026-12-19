@@ -8,10 +8,12 @@ interface ImageUploadProps {
   onClear: () => void;
 }
 
-// Reduz prints grandes antes do envio: lado maior de até 1280px em JPEG,
+// Reduz prints grandes antes do envio: lado maior de até 1024px em JPEG,
 // mantendo a legibilidade de velas/indicadores e cortando o tempo de upload
-// e de processamento da imagem pela IA. Imagens menores vão como estão.
-const MAX_IMAGE_DIMENSION = 1280;
+// e de processamento da imagem pela IA (print real a 1280px estourou o
+// tempo de resposta do tier gratuito em 2026-12-19). Imagens menores vão
+// como estão.
+const MAX_IMAGE_DIMENSION = 1024;
 
 function readImage(file: File, onDone: (dataUrl: string) => void) {
   const reader = new FileReader();
